@@ -12,6 +12,11 @@ Notable changes to gorf. The format follows
   first page that lists every model with Add and Change.
 - A list can delete the rows that are ticked, after asking.
 - A form has Save, "Save and add another" and "Save and continue editing".
+- Fixed: after the server's secret changed, as when a project without a
+  configured secret restarts, the admin showed "invalid or expired token"
+  and could not be signed in to again until the browser tab was closed.
+- Fixed: a group made in the admin could not be ticked on a user until the
+  pages were loaded again.
 
 ## 0.2.0
 

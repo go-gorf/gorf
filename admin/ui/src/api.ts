@@ -21,9 +21,12 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+// open is for what anyone may ask: it is sent without the token. A token
+// the server no longer accepts, as after its secret has changed, would
+// otherwise have even the sign-in page refused, with no way to sign in again.
+async function request<T>(method: string, path: string, body?: unknown, open = false): Promise<T> {
   const headers: Record<string, string> = {};
-  if (token.get()) headers.Authorization = "Bearer " + token.get();
+  if (!open && token.get()) headers.Authorization = "Bearer " + token.get();
   if (body !== undefined) headers["Content-Type"] = "application/json";
 
   let reply: Response;
@@ -53,10 +56,10 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 const item = (slug: string, id: string) => `/${slug}/${encodeURIComponent(id)}`;
 
 export const api = {
-  config: () => request<Config>("GET", "/config"),
+  config: () => request<Config>("GET", "/config", undefined, true),
   site: () => request<Site>("GET", ""),
   login: (username: string, password: string) =>
-    request<{ token: string }>("POST", "/login", { username, password }),
+    request<{ token: string }>("POST", "/login", { username, password }, true),
   list: (slug: string, query: URLSearchParams) => request<Page>("GET", `/${slug}?${query}`),
   get: (slug: string, id: string) => request<Row>("GET", item(slug, id)),
   create: (slug: string, body: Row) => request<Row>("POST", `/${slug}`, body),

@@ -51,7 +51,25 @@ export function ModelForm({ model, id, say, onSessionEnded }: Props) {
   const editable = model.fields.filter((f) => !f.read_only);
   const fixed = model.fields.filter((f) => f.read_only);
   const [row, setRow] = useState<Row | null>(id === null ? {} : null);
-  const choices = model.choices ?? {};
+  // What can be chosen is asked for again when the form opens: a group
+  // made a moment ago has to be there to tick.
+  const [choices, setChoices] = useState<Record<string, string[]>>(model.choices ?? {});
+  useEffect(() => {
+    if (!model.choices) return;
+    let current = true;
+    api
+      .site()
+      .then((site) => {
+        const fresh = site.models.find((m) => m.slug === model.slug)?.choices;
+        if (current && fresh) setChoices(fresh);
+      })
+      .catch(() => {
+        // What the pages were opened with still serves.
+      });
+    return () => {
+      current = false;
+    };
+  }, [model]);
   const mayChange = id === null ? model.can?.add !== false : model.can?.change !== false;
   const mayDelete = model.can?.delete !== false;
   const [draft, setDraft] = useState<Draft>(() => draftOf(editable, {}, choices));
