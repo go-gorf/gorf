@@ -18,6 +18,7 @@ export function App() {
     try {
       const config = await api.config();
       document.title = config.title;
+      token.share(config.session_cookie);
       try {
         // Asked even without a token: a site may be open to everyone.
         setState({ at: "signed-in", site: await api.site() });

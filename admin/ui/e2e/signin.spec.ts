@@ -26,7 +26,7 @@ test("a token the server no longer takes leads back to signing in", async ({ pag
   // Once the page has settled, or its first look at the server would
   // find the token and clear it before the reload.
   await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
-  await page.evaluate(() => sessionStorage.setItem("gorf-admin-token", "stale.token.here"));
+  await page.evaluate(() => (document.cookie = "gorf_token=stale.token.here; Path=/; SameSite=Strict"));
   await page.reload();
   await expect(page.getByText("Your session has ended. Sign in again.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);

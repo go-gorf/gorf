@@ -82,16 +82,17 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: admin/ui/package-lock.json
-      # admin/dist is what Go embeds, and it is committed. Build the pages
-      # again from their source: what is committed must be the same.
+      # admin/dist and browse/dist are what Go embeds, and they are
+      # committed. Build the pages again from their source: what is
+      # committed must be the same.
       - name: Build
         working-directory: admin/ui
         run: npm ci && npm run build
       - name: The committed build is of the source
         run: |
-          if [ -n "$(git status --porcelain admin/dist)" ]; then
-            git status --short admin/dist
-            echo "::error::admin/dist is not what admin/ui builds to. Run 'just admin' and commit it."
+          if [ -n "$(git status --porcelain admin/dist browse/dist)" ]; then
+            git status --short admin/dist browse/dist
+            echo "::error::admin/dist or browse/dist is not what admin/ui builds to. Run 'just admin' and commit it."
             exit 1
           fi
 

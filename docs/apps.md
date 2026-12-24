@@ -25,6 +25,7 @@ log.Fatal(project.Run())
 | `Authenticators` | Find out who sent each request; see [authentication](auth.md) |
 | `Middleware` | Gin middleware for every request |
 | `DisableDocs` | Leaves out `/openapi.json` and `/docs` |
+| `DisableSessionCookie` | Takes a sign-in from the `Authorization` header only; without it the admin and the browsable API [share one sign-in](browse.md#one-sign-in-for-every-page) |
 | `Custom` | The project's [own settings](#your-own-settings), one value of each type |
 
 Nothing is global: two projects can live in one program, and a test builds

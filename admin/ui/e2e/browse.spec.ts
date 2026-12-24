@@ -80,3 +80,36 @@ test("what needs a sign-in says so, and works once signed in", async ({ page }) 
   await expect(page.getByText("HTTP 204 No Content")).toBeVisible();
   await expect(page.getByText("Deleted.")).toBeVisible();
 });
+
+test("signing in to the admin signs in to the browsable API, and to a plain link", async ({ page }) => {
+  const { email, password } = login();
+  await page.goto("/admin");
+  await page.getByLabel("Username or email").fill(email);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("button", { name: "Log out" })).toBeVisible();
+
+  // Lists are for whoever is signed in: the page knows who that is.
+  await page.goto("/api/lists");
+  await expect(page.getByText("HTTP 200 OK")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+
+  // The same address as plain JSON, which the page's own token never reached.
+  const plain = await page.request.get("/api/lists?format=json");
+  expect(plain.status()).toBe(200);
+
+  // Signing out here signs out of the admin too.
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page.getByText("HTTP 401 Unauthorized")).toBeVisible();
+  await page.goto("/admin");
+  await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
+});
+
+test("the pages have a switch for light and dark, and a footer", async ({ page }) => {
+  await page.goto("/api/todos");
+  await page.getByRole("group", { name: "Colours" }).getByRole("button", { name: "Dark" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await page.getByRole("group", { name: "Colours" }).getByRole("button", { name: "Auto" }).click();
+  await expect(page.locator("html")).not.toHaveAttribute("data-theme", /.+/);
+  await expect(page.getByRole("contentinfo")).toContainText("Powered by gorf");
+});

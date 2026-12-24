@@ -59,7 +59,7 @@ func get(p *gorf.Project, path, accept string) *httptest.ResponseRecorder {
 const browser = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
 
 func isPage(w *httptest.ResponseRecorder) bool {
-	return w.Code == http.StatusOK && strings.HasPrefix(w.Header().Get("Content-Type"), "text/html") && strings.Contains(w.Body.String(), "browsable API")
+	return w.Code == http.StatusOK && strings.HasPrefix(w.Header().Get("Content-Type"), "text/html") && strings.Contains(w.Body.String(), `<div id="root">`)
 }
 
 func TestABrowserGetsThePageAndAClientGetsJSON(t *testing.T) {
@@ -134,5 +134,33 @@ func TestDisabledLeavesEverythingAsItWas(t *testing.T) {
 	}
 	if w := get(p, "/browse", browser); w.Code != http.StatusNotFound {
 		t.Errorf("the root: got %d", w.Code)
+	}
+}
+
+// The page is told where its files are, since it is served at every
+// route, and the files are there.
+func TestThePageFindsItsFiles(t *testing.T) {
+	p := project(t, browse.Options{Path: "/api-root"}, gorf.Settings{})
+	body := get(p, "/api/books/1", browser).Body.String()
+	if !strings.Contains(body, `<base href="/api-root/">`) {
+		t.Fatalf("the page is not told where its files are: %s", body)
+	}
+	if !strings.Contains(body, `"sessionCookie":true`) {
+		t.Errorf("the page is not told that sign-ins are shared: %s", body)
+	}
+	at := strings.Index(body, `src="./assets/`)
+	if at < 0 {
+		t.Fatalf("the page names no script: %s", body)
+	}
+	name := body[at+len(`src="./`):]
+	name = name[:strings.Index(name, `"`)]
+	script := get(p, "/api-root/"+name, "")
+	if script.Code != http.StatusOK || !strings.Contains(script.Header().Get("Content-Type"), "javascript") {
+		t.Errorf("%s: got %d %s", name, script.Code, script.Header().Get("Content-Type"))
+	}
+
+	off := project(t, browse.Options{}, gorf.Settings{DisableSessionCookie: true})
+	if !strings.Contains(get(off, "/browse", browser).Body.String(), `"sessionCookie":false`) {
+		t.Error("a project that shares no sign-in still tells the page it does")
 	}
 }

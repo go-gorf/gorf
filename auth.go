@@ -52,7 +52,8 @@ func CurrentUser(c *gin.Context) (User, bool) {
 // Authentication is middleware that tries each authenticator in turn and
 // records the first user found. A request whose credentials every
 // authenticator that understood them refused ends with a 401, with the
-// first one's reason. A request with no credentials goes on without a
+// first one's reason, unless they came from the sign-in cookie, which is
+// then left unread. A request with no credentials goes on without a
 // user: whether that is allowed is for a Permission to say.
 //
 // One authenticator refusing does not end the request, because two may
@@ -78,7 +79,7 @@ func Authentication(authenticators ...Authenticator) gin.HandlerFunc {
 				return
 			}
 		}
-		if refused != nil {
+		if refused != nil && !forgetCookie(c) {
 			Fail(c, refused)
 			return
 		}

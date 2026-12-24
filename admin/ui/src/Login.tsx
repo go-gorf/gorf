@@ -86,7 +86,7 @@ export function Login({ config, problem, onSignedIn }: Props) {
               value={pasted}
               onChange={(e) => setPasted(e.target.value)}
             />
-            <p className="hint">The token of a staff user. It is kept for this tab only.</p>
+            <p className="hint">The token of a staff user. It is kept until the browser is closed.</p>
           </>
         )}
 

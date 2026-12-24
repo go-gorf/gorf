@@ -109,8 +109,10 @@ project, err := gorf.New(settings, users, todosApp, api)
   <img src="docs/img/browse-light.png" alt="A todo's page in the browsable API">
 </picture>
 
-It is one page compiled into your program, shows only what the signed-in
-user may see, and is switched off with `browse.Options{Disabled: true}`.
+It is a React app compiled into your program, shows only what the
+signed-in user may see, and is switched off with
+`browse.Options{Disabled: true}`. Whoever is signed in to the admin is
+signed in here too.
 
 ## The admin
 

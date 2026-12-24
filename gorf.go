@@ -28,6 +28,11 @@ type Settings struct {
 	Middleware []gin.HandlerFunc
 	// DisableDocs leaves out /openapi.json and /docs.
 	DisableDocs bool
+	// DisableSessionCookie has the project take a sign-in from the
+	// Authorization header only. Without it, gorf's own pages share one
+	// sign-in through a cookie: whoever is signed in to the admin is
+	// signed in to the browsable API. See SessionCookie.
+	DisableSessionCookie bool
 	// Custom holds the project's own settings: one value of each type an
 	// app wants, which the app reads back with SettingsOf.
 	Custom []any
@@ -71,6 +76,9 @@ func New(settings Settings, apps ...App) (*Project, error) {
 		Fail(c, NotFound("no such route"))
 	})
 	if len(settings.Authenticators) > 0 {
+		if !settings.DisableSessionCookie {
+			engine.Use(sessionCookie())
+		}
 		engine.Use(Authentication(settings.Authenticators...))
 	}
 	engine.Use(settings.Middleware...)

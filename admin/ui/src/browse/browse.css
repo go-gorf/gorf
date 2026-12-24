@@ -1,0 +1,44 @@
+/* What the browsable API adds to the admin's styles. */
+.browse-tag { font-size: 12px; padding: 1px 9px; border-radius: 999px; background: rgb(255 255 255 / 18%); color: var(--bar-text); }
+.page.browse { flex: 1; max-width: 1080px; width: 100%; margin: 0 auto; }
+.browse-panel { margin-bottom: 18px; padding: 16px 18px; }
+.browse-panel h2 { font-size: 12.5px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin: 0 0 12px; }
+.browse-request { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font: 14px ui-monospace, SFMono-Regular, Menlo, monospace; }
+.browse-url { flex: 1; word-break: break-all; }
+.browse-meta { color: var(--muted); font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; margin: 6px 0 10px; }
+.browse-ok { color: var(--yes); font-weight: 650; }
+.browse-bad { color: var(--danger); font-weight: 650; }
+.browse-method { font: 700 12px ui-monospace, SFMono-Regular, Menlo, monospace; padding: 2px 8px; border-radius: 5px; margin-right: 4px; color: #fff; background: #5f6b7a; }
+.browse-method.GET { background: #0f766e; }
+.browse-method.POST { background: #1d6fb8; }
+.browse-method.PUT { background: #9a6700; }
+.browse-method.PATCH { background: #7a4fb5; }
+.browse-method.DELETE { background: #c0392b; }
+pre.browse-json { margin: 0 0 10px; padding: 14px; background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); overflow: auto; font: 13px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre; }
+pre.browse-json a { text-decoration: underline; }
+pre.browse-json .s { color: var(--yes); }
+pre.browse-json .n { color: #1d6fb8; }
+pre.browse-json .b { color: #9a3d9a; }
+:root[data-theme="dark"] pre.browse-json .n { color: #6cb6ff; }
+:root[data-theme="dark"] pre.browse-json .b { color: #d2a8ff; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) pre.browse-json .n { color: #6cb6ff; }
+  :root:not([data-theme="light"]) pre.browse-json .b { color: #d2a8ff; }
+}
+.browse-sent { margin-bottom: 10px; }
+.browse-sent summary { cursor: pointer; margin-bottom: 6px; }
+.browse-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 4px 14px; }
+.browse-grid .field, .browse-signin .field { display: block; padding: 0; border: 0; margin-bottom: 12px; }
+.browse-grid .field > label, .browse-signin .field > label { display: block; margin-bottom: 4px; }
+.browse-grid input:not([type="checkbox"]), .browse-grid select, .browse-grid textarea, .browse-signin input { width: 100%; }
+.browse-brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.browse-grid .field > label.browse-check { display: flex; align-items: center; gap: 8px; margin: 26px 0 0; }
+.browse-grid label.browse-check input { width: auto; margin: 0; }
+.browse-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+.browse-tabs button[aria-selected="true"] { border-color: var(--accent); box-shadow: inset 0 -2px 0 var(--accent); }
+.browse-pager { margin: -6px 0 18px; justify-content: flex-start; }
+.browse-path { font: 14px ui-monospace, SFMono-Regular, Menlo, monospace; }
+.browse-foot { margin-top: 14px; }
+.browse-signin { max-width: 440px; padding: 18px; }
+.browse-signin form + form { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
+.browse .actions { display: flex; align-items: center; gap: 10px; margin-top: 4px; }

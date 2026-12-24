@@ -6,6 +6,16 @@ Notable changes to gorf. The format follows
 
 ## Unreleased
 
+- One sign-in for gorf's pages, as in Django REST framework: whoever is
+  signed in to the admin is signed in to the browsable API, and a plain
+  link to the API knows them too. The pages keep the token in a cookie,
+  `gorf_token`, which is believed only on requests from the project's own
+  pages. `gorf.Settings.DisableSessionCookie` switches it off.
+- Changed: the browsable API's page is a React app, built in the admin's
+  project and with its looks, and has the admin's switch for light and
+  dark. It is still compiled into the program.
+- The admin and the browsable API have a footer.
+
 ## 0.4.0
 
 - A string tagged `gorf:"text"` holds long text: the admin and the

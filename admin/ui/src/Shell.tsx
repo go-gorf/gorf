@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Footer } from "./Footer";
 import { Home } from "./Home";
 import { Logo } from "./Logo";
 import { ModelForm } from "./ModelForm";
@@ -133,6 +134,7 @@ export function Shell({ site, onSignOut, onSessionEnded }: Props) {
           )}
         </main>
       </div>
+      <Footer />
     </div>
   );
 }

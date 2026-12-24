@@ -1,14 +1,10 @@
+import { session } from "./session";
 import type { Config, Page, Row, Site } from "./types";
 
 // The API is beside the page, wherever the site is served.
 const base = new URL("api", document.baseURI).href;
-const tokenKey = "gorf-admin-token";
 
-export const token = {
-  get: () => sessionStorage.getItem(tokenKey) ?? "",
-  set: (value: string) => sessionStorage.setItem(tokenKey, value),
-  clear: () => sessionStorage.removeItem(tokenKey),
-};
+export const token = session("gorf-admin-token");
 
 /** What the server said when it refused a request. */
 export class ApiError extends Error {

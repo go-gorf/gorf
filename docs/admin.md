@@ -109,9 +109,12 @@ client's address, put a rate limit in front as well.
 Without a `Login` the page asks for an access token made somewhere else,
 which suits a provider with a sign-in page of its own.
 
+The sign-in is [shared with the browsable API](browse.md#one-sign-in-for-every-page),
+unless the project has switched that off.
+
 Either way the token is sent as a bearer token, so the project needs an
-authenticator that understands it, and it is kept for the browser tab
-only.
+authenticator that understands it, and it is kept until the browser is
+closed.
 
 ## Who may use it
 
@@ -228,7 +231,8 @@ project's OpenAPI document.
 
 ## Working on the pages
 
-The source is in `admin/ui` (React, TypeScript, Vite). `just admin` builds
-it into `admin/dist`, which is committed; CI builds it again and fails if
+The source is in `admin/ui` (React, TypeScript, Vite), where the
+browsable API's page is too. `just admin` builds them into `admin/dist`
+and `browse/dist`, which are committed; CI builds it again and fails if
 the two differ. `just admin-dev` serves the pages with hot reload against
 a project running on `localhost:8080`.

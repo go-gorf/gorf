@@ -53,6 +53,7 @@ type Options struct {
 // Site is the admin app. Make one with New and add models with Register.
 type Site struct {
 	options  Options
+	project  *gorf.Project
 	models   []model
 	attempts *attempts
 }
@@ -411,7 +412,10 @@ func slugOf(name string) string {
 func (s *Site) Name() string { return "admin" }
 
 // Setup implements gorf.App.
-func (s *Site) Setup(*gorf.Project) error { return nil }
+func (s *Site) Setup(p *gorf.Project) error {
+	s.project = p
+	return nil
+}
 
 // Routes implements gorf.App. The pages hold no data and are open, as is
 // what the sign-in page needs to draw itself; everything else comes from
@@ -426,7 +430,13 @@ func (s *Site) Routes(r *gorf.Router) {
 
 	api := site.Group("/api")
 	api.GET("/config", func(c *gin.Context) {
-		c.JSON(http.StatusOK, gin.H{"title": s.options.Title, "password_login": s.options.Login != nil})
+		c.JSON(http.StatusOK, gin.H{
+			"title":          s.options.Title,
+			"password_login": s.options.Login != nil,
+			// Whether the pages keep the sign-in where the project's
+			// other pages find it.
+			"session_cookie": !s.project.Settings().DisableSessionCookie,
+		})
 	})
 	if s.options.Login != nil {
 		api.POST("/login", s.login)

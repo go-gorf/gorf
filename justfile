@@ -39,7 +39,7 @@ diagram:
     "{{drawio}}" --export --format svg --embed-diagram --transparent --border 16 --embed-svg-fonts false --theme dark --output docs/img/architecture-dark.svg docs/architecture.drawio
     go test ./internal/diagram
 
-# Build the admin's pages from admin/ui into admin/dist, which is committed (needs Node).
+# Build the admin's pages and the browsable API's from admin/ui into admin/dist and browse/dist, which are committed (needs Node).
 admin:
     cd admin/ui && npm ci && npm run build
 
@@ -51,9 +51,9 @@ admin-dev:
 admin-e2e: admin
     cd admin/ui && npx playwright install chromium && npx playwright test
 
-# Fail if admin/dist is not what admin/ui builds to.
+# Fail if admin/dist and browse/dist are not what admin/ui builds to.
 admin-check: admin
-    @test -z "$(git status --porcelain admin/dist)" || (git status --short admin/dist && echo "admin/dist is not what admin/ui builds to; commit it" && exit 1)
+    @test -z "$(git status --porcelain admin/dist browse/dist)" || (git status --short admin/dist browse/dist && echo "admin/dist or browse/dist is not what admin/ui builds to; commit it" && exit 1)
 
 # Install the gorf command from this checkout into Go's bin folder; run it again after a change.
 install:

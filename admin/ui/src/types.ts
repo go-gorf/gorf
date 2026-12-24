@@ -38,6 +38,8 @@ export interface Site {
 export interface Config {
   title: string;
   password_login: boolean;
+  /** Whether the sign-in is shared with the project's other pages. */
+  session_cookie: boolean;
 }
 
 export interface Page {

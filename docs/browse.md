@@ -13,8 +13,10 @@ api := browse.New(browse.Options{LoginPath: "/auth/login"})
 project, err := gorf.New(settings, users, todosApp, api)
 ```
 
-That is all there is to set up. The page is one file compiled into your
-program: there is nothing to build, and no static files to deploy.
+That is all there is to set up. The page is compiled into your program:
+there is nothing to build, and no static files to deploy. It is a React
+app, written in the admin's project and with its looks, down to the
+switch for light and dark at the top.
 
 ## What a client sees
 
@@ -51,8 +53,29 @@ once, and one that wants a user answers 401 until you sign in.
 "Sign in" takes a username and a password and sends them to `LoginPath`,
 a route of your project that answers `{"token": ...}`; the users app's
 `/auth/login` is one. Without a `LoginPath`, and for tokens that come from
-somewhere else (OpenID Connect, Cognito), it takes a token. The token is
-sent as `Authorization: Bearer` and kept until the tab is closed.
+somewhere else (OpenID Connect, Cognito), it takes a token.
+
+### One sign-in for every page
+
+As in Django REST framework, whoever is signed in to the admin is signed
+in here, and the other way round. The pages keep the token in a cookie,
+`gorf_token`, until the browser is closed, and the project reads it as it
+reads an `Authorization` header. So a plain link to the API, such as the
+page's "as JSON", knows who you are too.
+
+A cookie goes with every request the browser makes, also one that another
+site has it make. So the cookie is believed only on a request that comes
+from the project's own pages or changes nothing, and it is `SameSite=Strict`.
+A cookie whose token has run out is left unread, not refused.
+
+A project that wants sign-ins from the header only says so:
+
+```go
+gorf.Settings{DisableSessionCookie: true}
+```
+
+Each page then keeps its own token, for its own tab, and a plain link is
+nobody's.
 
 ## Switching it off
 

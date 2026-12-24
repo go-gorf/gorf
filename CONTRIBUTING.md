@@ -43,9 +43,10 @@ guide follows. `just docs-serve` shows the site while you write.
 
 ## The admin's pages
 
-The admin's front end is a React app in `admin/ui` (TypeScript, Vite).
-`just admin` builds it into `admin/dist`, which Go embeds and which is
-committed, because installing a Go module runs no build. Commit the
+The admin's front end is a React app in `admin/ui` (TypeScript, Vite),
+and the browsable API's page is in the same project, under `src/browse`,
+with the same styles. `just admin` builds them into `admin/dist` and
+`browse/dist`, which Go embeds and which are committed, because installing a Go module runs no build. Commit the
 source and the build together; CI builds the pages again and fails if
 they differ. `just admin-dev` serves them with hot reload against
 `just example`.
