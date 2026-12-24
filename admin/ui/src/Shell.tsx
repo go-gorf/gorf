@@ -29,7 +29,7 @@ export function Shell({ site, onSignOut, onSessionEnded }: Props) {
     <div className="shell">
       <aside className="sidebar">
         <a className="brand" href={href()}>
-          <Logo />
+          <Logo size={30} />
           <span>{site.title}</span>
         </a>
         <div className="nav-label">Models</div>

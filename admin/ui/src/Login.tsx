@@ -43,7 +43,7 @@ export function Login({ config, problem, onSignedIn }: Props) {
         <ThemeSwitch />
       </div>
       <form className="login-card" onSubmit={submit}>
-        <Logo size={44} />
+        <Logo size={40} wide />
         <h1>{config.title}</h1>
         <p className="muted">Sign in to manage this project.</p>
 
