@@ -193,6 +193,11 @@ func modelSchema(fields []fieldInfo, computed []string) object {
 		if f.writeOnly {
 			schema["writeOnly"] = true
 		}
+		if f.text {
+			// Still a string to a client; a page that draws a form
+			// from the document gives it room.
+			schema["x-gorf-text"] = true
+		}
 		properties[f.json] = schema
 		if f.required && !f.readOnly {
 			required = append(required, f.json)

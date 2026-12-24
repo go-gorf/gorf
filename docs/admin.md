@@ -58,6 +58,22 @@ The admin works on the models' repositories directly. A
 [serializer](viewsets.md#serializers) belongs to a ViewSet of your API and
 is not applied here: staff see and set every field the model's JSON has.
 
+## Long text
+
+A text field is one line in the form. One that holds long text says so in
+the model, and gets a text area, on the add page as on the change page:
+
+```go
+type Todo struct {
+	gormi.Model
+	Title string `json:"title" binding:"required"`
+	Notes string `json:"notes" gorf:"text"`
+}
+```
+
+For a model whose struct is not yours to tag, name the fields instead:
+`admin.ModelOptions{TextFields: []string{"notes"}}`.
+
 ## Any store
 
 The admin manages whatever repository it is given, and offers what that
@@ -204,6 +220,7 @@ project's OpenAPI document.
 | `Name` | The model's name on the pages; its type name unless set |
 | `ListFields` | The columns of the list; the first plain fields unless set |
 | `SearchFields` | What the search box looks through; the text fields unless set |
+| `TextFields` | Fields drawn as text areas, as those tagged `gorf:"text"` are; for a model that cannot be tagged |
 | `PageSize` | Objects on a page of the list; 25 unless set |
 | `Permission` | The model's name in permissions; its name in lower case unless set |
 | `Choices` | A fixed set of values for a field: boxes to tick for a list, a menu for a text |

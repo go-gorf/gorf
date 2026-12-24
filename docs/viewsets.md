@@ -27,6 +27,8 @@ registered twice.
 | `json:"title"` | The field's name for clients; `json:"-"` hides it |
 | `binding:"required,max=200"` | Validation, checked on create and on every update |
 | `gorf:"readonly"` | Clients see the field and never set it |
+| `gorf:"text"` | The field holds long text: the admin and the browsable API draw a text area for it |
+| `gorf:"unique"` | No two objects share the value, in a store that holds fields unique itself ([DynamoDB](stores.md)); with GORM use its own `uniqueIndex` |
 
 Whatever a client sends for a read-only field is dropped, on create and on
 update. Validation failures are a 400 that names each field:

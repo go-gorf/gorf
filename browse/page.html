@@ -272,7 +272,10 @@ function input(name, schema, value, id) {
     if (value != null) box.value = JSON.stringify(value, null, 2);
     return { node: box, read: () => (box.value.trim() === "" ? undefined : JSON.parse(box.value)), hint: "JSON" };
   }
-  const box = el("input", { type: "text", id, placeholder: schema.format === "date-time" ? "2026-01-31T09:00:00Z" : "" });
+  // A field the model marks as long text gets room.
+  const box = schema["x-gorf-text"]
+    ? el("textarea", { id, rows: "3", style: "min-height:70px;font:inherit" })
+    : el("input", { type: "text", id, placeholder: schema.format === "date-time" ? "2026-01-31T09:00:00Z" : "" });
   if (value != null) box.value = value;
   return {
     node: box,

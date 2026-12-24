@@ -411,7 +411,7 @@ function FieldInput({ field, value, problem, choices, disabled, onChange }: Inpu
   const text = String(value);
   const numeric = field.type === "integer" || field.type === "number";
   const structured = field.type === "array" || field.type === "object";
-  const long = structured || text.length > 80 || text.includes("\n");
+  const long = structured || field.text === true || text.length > 80 || text.includes("\n");
   return (
     <div className="field">
       <label htmlFor={id}>

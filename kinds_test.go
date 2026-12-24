@@ -3,6 +3,7 @@ package gorf_test
 import (
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -205,5 +206,41 @@ func TestAProjectSaysWhatItWasBuiltFrom(t *testing.T) {
 	}
 	if err := gorf.NotFound("no such thing"); err.Error() != "no such thing" {
 		t.Errorf("an error reads %q", err.Error())
+	}
+}
+
+// gorf:"text" marks a string that holds long text. It is still a string
+// to a client, and a number tagged so is left as it is.
+func TestLongTextIsMarked(t *testing.T) {
+	type Article struct {
+		Title string `json:"title"`
+		Body  string `json:"body" gorf:"text"`
+		Words int    `json:"words" gorf:"text"`
+	}
+	for _, f := range gorf.Describe[Article]() {
+		if f.Text != (f.Name == "body") {
+			t.Errorf("%s: Text is %v", f.Name, f.Text)
+		}
+	}
+	gin.SetMode(gin.TestMode)
+	db, err := gorm.Open(sqlite.Open(filepath.Join(t.TempDir(), "t.sqlite")), &gorm.Config{Logger: logger.Discard})
+	if err != nil {
+		t.Fatal(err)
+	}
+	type Essay struct {
+		gormi.Model
+		Body string `json:"body" gorf:"text"`
+	}
+	app := &gorf.BaseApp{Title: "essays", RoutesFunc: func(r *gorf.Router) {
+		(&gorf.ViewSet[Essay]{Repo: gormi.MustRepository[Essay](db)}).Register(r, "/essays")
+	}}
+	p, err := gorf.New(gorf.Settings{}, app)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := httptest.NewRecorder()
+	p.ServeHTTP(w, httptest.NewRequest("GET", "/openapi.json", nil))
+	if !strings.Contains(w.Body.String(), `"body":{"type":"string","x-gorf-text":true}`) {
+		t.Errorf("the document does not mark the long text: %s", w.Body.String())
 	}
 }

@@ -8,6 +8,8 @@ export interface Field {
   read_only: boolean;
   required: boolean;
   nullable: boolean;
+  /** A string that holds long text: drawn as a text area. */
+  text?: boolean;
 }
 
 export interface Model {

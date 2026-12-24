@@ -6,6 +6,10 @@ Notable changes to gorf. The format follows
 
 ## Unreleased
 
+- A string tagged `gorf:"text"` holds long text: the admin and the
+  browsable API draw a text area for it from the start
+  (`admin.ModelOptions.TextFields` does the same for a model that cannot
+  be tagged). To a client it is still a string.
 - `ViewSet.Scope` narrows what a request can see, as `get_queryset` does
   in Django REST framework: its filters are added to every list, and an
   object outside them is not found.

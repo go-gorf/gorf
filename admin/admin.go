@@ -140,6 +140,10 @@ type ModelOptions struct {
 	// ListFields are the columns of the list, by JSON name. Unless set
 	// they are the model's first few plain fields.
 	ListFields []string
+	// TextFields are drawn as text areas in the form, by JSON name, as
+	// the fields tagged gorf:"text" are: for a model whose struct is not
+	// yours to tag.
+	TextFields []string
 	// SearchFields are looked through by the list's search box. Unless
 	// set they are the model's text fields.
 	SearchFields []string
@@ -243,6 +247,13 @@ func Register[T any](site *Site, repo gorf.Repository[T], options ...ModelOption
 			panic(fmt.Sprintf("admin: model %q: the secret %q is also a field", opts.Name, s.Name))
 		}
 		secrets = append(secrets, secret{Name: s.Name, Help: s.Help})
+	}
+	for _, name := range opts.TextFields {
+		at := slices.IndexFunc(fields, func(f gorf.Field) bool { return f.Name == name })
+		if at < 0 || fields[at].Type != "string" {
+			panic(fmt.Sprintf("admin: model %q: TextFields names %q, which is not a text field of it", opts.Name, name))
+		}
+		fields[at].Text = true
 	}
 	for _, name := range opts.ListFields {
 		if !hasField(fields, name) {

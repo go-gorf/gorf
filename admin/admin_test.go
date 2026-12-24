@@ -328,7 +328,52 @@ func TestMistakesPanicAtStartup(t *testing.T) {
 	panics("a name the site's own addresses use", func() {
 		admin.Register(admin.New(admin.Options{}), repo, admin.ModelOptions{Name: "API"})
 	})
+	panics("a text field the model does not have", func() {
+		admin.Register(admin.New(admin.Options{}), repo, admin.ModelOptions{TextFields: []string{"colour"}})
+	})
+	panics("a text field that is no text", func() {
+		admin.Register(admin.New(admin.Options{}), repo, admin.ModelOptions{TextFields: []string{"published"}})
+	})
 	panics("unknown column", func() {
 		admin.Register(admin.New(admin.Options{}), repo, admin.ModelOptions{ListFields: []string{"colour"}})
 	})
+}
+
+// A field that holds long text is said to, by the model's own tag or by
+// the options of a model that cannot be tagged.
+func TestLongTextFieldsAreSaidToBe(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	db, err := gorm.Open(sqlite.Open(filepath.Join(t.TempDir(), "test.sqlite")), &gorm.Config{Logger: logger.Discard})
+	if err != nil {
+		t.Fatal(err)
+	}
+	type Essay struct {
+		gormi.Model
+		Title string `json:"title"`
+		Body  string `json:"body" gorf:"text"`
+	}
+	if err := db.AutoMigrate(&BlogPost{}, &Essay{}); err != nil {
+		t.Fatal(err)
+	}
+	site := admin.New(admin.Options{})
+	admin.Register(site, gormi.MustRepository[BlogPost](db), admin.ModelOptions{TextFields: []string{"body"}})
+	admin.Register(site, gormi.MustRepository[Essay](db))
+	p, err := gorf.New(gorf.Settings{Authenticators: []gorf.Authenticator{byHeader{}}}, site)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, reply := do(t, p, "staff", "GET", "/admin/api", "")
+	long := map[string]bool{}
+	for _, model := range reply["models"].([]any) {
+		model := model.(map[string]any)
+		for _, f := range model["fields"].([]any) {
+			f := f.(map[string]any)
+			long[model["slug"].(string)+"."+f["name"].(string)] = f["text"] == true
+		}
+	}
+	for name, want := range map[string]bool{"blog-post.body": true, "blog-post.title": false, "essay.body": true, "essay.title": false} {
+		if long[name] != want {
+			t.Errorf("%s: long text is %v, want %v", name, long[name], want)
+		}
+	}
 }

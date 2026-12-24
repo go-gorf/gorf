@@ -30,6 +30,13 @@ test("the three Save buttons go where they say", async ({ page }) => {
   await expect(page.getByRole("cell", { name: second + ", changed" })).toBeVisible();
 });
 
+test("a field for long text is a text area from the start", async ({ page }) => {
+  await page.goto("/admin/todo/new");
+  // The model says its notes are long text; its title is one line.
+  await expect(page.locator("textarea#field-notes")).toBeVisible();
+  await expect(page.locator("input#field-title")).toBeVisible();
+});
+
 test("a form says which field is wrong", async ({ page }) => {
   await page.goto("/admin/todo/new");
   await page.getByRole("button", { name: "Save", exact: true }).click();

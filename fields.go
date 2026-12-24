@@ -18,6 +18,7 @@ type fieldInfo struct {
 	typ      reflect.Type
 	readOnly bool // tagged gorf:"readonly": never taken from a request
 	required bool
+	text     bool // tagged gorf:"text": a string that holds long text
 	// What a Serializer adds: a write-only field is taken and never
 	// shown; an excluded one is neither.
 	writeOnly bool
@@ -58,6 +59,7 @@ func collectFields(t reflect.Type, prefix []int, out *[]fieldInfo) {
 			index:    index,
 			typ:      sf.Type,
 			readOnly: hasOption(sf.Tag.Get("gorf"), "readonly"),
+			text:     hasOption(sf.Tag.Get("gorf"), "text") && sf.Type.Kind() == reflect.String,
 			required: hasOption(sf.Tag.Get("binding"), "required"),
 		})
 	}
@@ -157,6 +159,9 @@ type Field struct {
 	ReadOnly bool   `json:"read_only"`
 	Required bool   `json:"required"`
 	Nullable bool   `json:"nullable"`
+	// Text is set for a string tagged gorf:"text": one that holds long
+	// text, which a form gives room to.
+	Text bool `json:"text"`
 }
 
 // Describe lists the fields of a model, for code that builds something
@@ -175,6 +180,7 @@ func Describe[T any]() []Field {
 			ReadOnly: f.readOnly,
 			Required: f.required,
 			Nullable: f.typ.Kind() == reflect.Pointer,
+			Text:     f.text,
 		})
 	}
 	return out
