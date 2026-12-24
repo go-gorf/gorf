@@ -15,6 +15,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/go-gorf/gorf"
 	"github.com/go-gorf/gorf/auth"
+	"github.com/go-gorf/gorf/auth/oidc"
 )
 
 // Issuer is who a user pool's tokens say they are from.
@@ -27,14 +28,13 @@ func JWKSURL(region, userPool string) string {
 	return Issuer(region, userPool) + "/.well-known/jwks.json"
 }
 
-// NewJWT returns an authenticator for the tokens of a user pool.
-func NewJWT(ctx context.Context, region, userPool string) (*auth.JWT, error) {
-	j, err := auth.NewJWKS(ctx, JWKSURL(region, userPool))
-	if err != nil {
-		return nil, err
-	}
-	j.Issuer = Issuer(region, userPool)
-	return j, nil
+// NewJWT returns an authenticator for the tokens of a user pool. A user
+// pool is an OpenID Connect provider, so this is oidc.New with the pool's
+// address. clientID is the pool's app client: give it to accept only id
+// tokens meant for that client, or leave it empty to accept the pool's
+// access tokens, which name no audience.
+func NewJWT(ctx context.Context, region, userPool, clientID string) (*auth.JWT, error) {
+	return oidc.New(ctx, Issuer(region, userPool), clientID)
 }
 
 // Client is the one call to Cognito that signing in needs. The AWS SDK's

@@ -35,6 +35,9 @@ type JWT struct {
 
 	keyfunc jwt.Keyfunc
 	methods []string
+	// secret is set by NewHMAC only: with it this server can sign tokens
+	// as well as check them.
+	secret []byte
 }
 
 // TokenUser is a user of whom only the token is known.
@@ -46,6 +49,13 @@ type TokenUser struct {
 // ID returns the token's subject.
 func (u *TokenUser) ID() string { return u.Subject }
 
+// IsStaff reports whether the token carries the claim "staff": true, which
+// lets its user into the admin. Only whoever signs the tokens can set it.
+func (u *TokenUser) IsStaff() bool {
+	staff, _ := u.Claims["staff"].(bool)
+	return staff
+}
+
 // NewHMAC checks tokens signed with a secret this server shares with
 // whoever signs them (HS256, HS384, HS512). The secret needs 32 bytes or
 // more: a shorter one can be guessed.
@@ -56,7 +66,31 @@ func NewHMAC(secret []byte) (*JWT, error) {
 	return &JWT{
 		keyfunc: func(*jwt.Token) (any, error) { return secret, nil },
 		methods: []string{"HS256", "HS384", "HS512"},
+		secret:  secret,
 	}, nil
+}
+
+// Sign makes a token with these claims, good for the given time, that
+// this JWT will accept. Only a JWT made with NewHMAC can sign: with
+// published keys the private half is somewhere else.
+func (j *JWT) Sign(claims jwt.MapClaims, validFor time.Duration) (string, error) {
+	if j.secret == nil {
+		return "", errors.New("auth: only a JWT made with NewHMAC can sign tokens")
+	}
+	all := jwt.MapClaims{}
+	for name, value := range claims {
+		all[name] = value
+	}
+	now := time.Now()
+	all["iat"] = now.Unix()
+	all["exp"] = now.Add(validFor).Unix()
+	if j.Issuer != "" {
+		all["iss"] = j.Issuer
+	}
+	if j.Audience != "" {
+		all["aud"] = j.Audience
+	}
+	return jwt.NewWithClaims(jwt.SigningMethodHS256, all).SignedString(j.secret)
 }
 
 // NewJWKS checks tokens signed with a private key whose public half is

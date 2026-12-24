@@ -209,3 +209,40 @@ func TestJWKS(t *testing.T) {
 		t.Fatal("a JWKS address that is none was accepted")
 	}
 }
+
+func TestSign(t *testing.T) {
+	j, _ := NewHMAC(secret)
+	j.Issuer, j.Audience = "issuer", "api"
+	token, err := j.Sign(jwt.MapClaims{"sub": "tom", "staff": true, "exp": 1}, time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	claims, err := j.Verify(token)
+	if err != nil {
+		t.Fatalf("a token it signed itself was refused: %v", err)
+	}
+	user := &TokenUser{Subject: "tom", Claims: claims}
+	if !user.IsStaff() {
+		t.Error("the staff claim was lost")
+	}
+	if (&TokenUser{Claims: jwt.MapClaims{"staff": "true"}}).IsStaff() {
+		t.Error("a staff claim that is not a boolean was taken as yes")
+	}
+	if expired, _ := j.Sign(jwt.MapClaims{"sub": "tom"}, -time.Minute); expired != "" {
+		if _, err := j.Verify(expired); err == nil {
+			t.Error("a token signed as already expired was accepted")
+		}
+	}
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"keys":[]}`))
+	}))
+	defer server.Close()
+	published, err := NewJWKS(t.Context(), server.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := published.Sign(jwt.MapClaims{"sub": "tom"}, time.Hour); err == nil {
+		t.Error("a JWT that only has public keys signed a token")
+	}
+}
