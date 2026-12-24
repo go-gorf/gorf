@@ -2,9 +2,28 @@
 
 A [gorf](https://github.com/go-gorf/gorf) project.
 
+{{if .Dynamo -}}
+It keeps its data in DynamoDB. To run it on this machine, start
+[DynamoDB Local](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/DynamoDBLocal.html)
+and point the project at it; the tables are then made on start:
+
+```bash
+docker run -p 8000:8000 amazon/dynamodb-local
+```
+
+```bash
+DYNAMODB_ENDPOINT=http://localhost:8000 go run .
+```
+
+Without `DYNAMODB_ENDPOINT` it uses the AWS account and region of the
+environment (`AWS_PROFILE`, `AWS_REGION`). The tables are made there with
+the rest of the infrastructure: `{{.Name}}-users`, `{{.Name}}-groups` and
+`{{.Name}}-{{.Route}}`, each with one key, a string named `pk`.
+{{- else -}}
 ```bash
 go run .
 ```
+{{- end}}
 
 - http://localhost:8080/docs shows the API and lets you try it.
 - http://localhost:8080/api/{{.Route}} is the `{{.Package}}` app.
@@ -15,8 +34,14 @@ Add a user with `gorf createuser <email>` (`--staff` for the admin) or
 `gorf createsuperuser <email>`, and
 change a password with `gorf changepassword <email>`.
 
+{{if .Dynamo -}}
+Add an app with `gorf startapp <name> --store dynamodb`, give it a table
+in `project.go`, list it in `newProject` there and register its models
+with the admin.
+{{- else -}}
 Add an app with `gorf startapp <name>`, then list it in `newProject` in
 `project.go` and register its models with the admin there.
+{{- end}}
 
 Groups and permissions are managed in the admin. `ADMIN=off` leaves the
 admin out, for where it should not be reachable.

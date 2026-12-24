@@ -16,6 +16,9 @@ different models.
 | Unique fields | GORM's `uniqueIndex` | `gorf:"unique"` |
 | Tables | Made and updated when the program starts | Made with your infrastructure |
 
+`gorf startproject shop` writes a project on GORM and SQLite, and
+`gorf startproject shop --store dynamodb` one on DynamoDB.
+
 ## GORM
 
 ```go

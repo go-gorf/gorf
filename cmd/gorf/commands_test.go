@@ -50,6 +50,36 @@ func TestInitAndApp(t *testing.T) {
 	}
 }
 
+func TestAProjectAndAnAppForDynamoDB(t *testing.T) {
+	dir := t.TempDir()
+	out, err := run(t, dir, "startproject", "shop", "--store", "dynamodb", "--no-tidy")
+	if err != nil {
+		t.Fatal(err, out)
+	}
+	if !strings.Contains(out, "DYNAMODB_ENDPOINT=http://localhost:8000 gorf runserver") {
+		t.Errorf("it does not say how to run the project:\n%s", out)
+	}
+	main, err := os.ReadFile(filepath.Join(dir, "shop", "main.go"))
+	if err != nil || !strings.Contains(string(main), "dynamodb.NewFromConfig") {
+		t.Fatalf("the project is not one for DynamoDB: %v", err)
+	}
+	out, err = run(t, filepath.Join(dir, "shop", "apps"), "startapp", "orders", "--store", "dynamodb")
+	if err != nil {
+		t.Fatal(err, out)
+	}
+	if !strings.Contains(out, "orders.New(client, table)") {
+		t.Errorf("app does not say what to add to project.go:\n%s", out)
+	}
+	for _, args := range [][]string{{"startproject", "other", "--store", "mongodb", "--no-tidy"}, {"startapp", "other", "--store", "mongodb"}} {
+		if _, err := run(t, dir, args...); err == nil {
+			t.Errorf("%v: a store gorf does not have was accepted", args)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(dir, "other")); err == nil {
+		t.Error("a refused store left something behind")
+	}
+}
+
 func TestUserCommandsAreOffered(t *testing.T) {
 	out, err := run(t, t.TempDir(), "--help")
 	if err != nil {

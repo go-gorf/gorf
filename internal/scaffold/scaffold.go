@@ -27,6 +27,34 @@ type values struct {
 	Model     string // an app's model type
 	Route     string // where an app's resource is served, under /api
 	GoVersion string
+	Dynamo    bool // the project keeps its data in DynamoDB
+}
+
+// Store is where a new project or app keeps its data.
+type Store string
+
+const (
+	GORM     Store = "gorm"
+	DynamoDB Store = "dynamodb"
+)
+
+// ParseStore reads a store's name; none is GORM.
+func ParseStore(name string) (Store, error) {
+	switch Store(strings.ToLower(name)) {
+	case "", GORM:
+		return GORM, nil
+	case DynamoDB, "dynamo":
+		return DynamoDB, nil
+	}
+	return "", fmt.Errorf("%q is not a store: use %s or %s", name, GORM, DynamoDB)
+}
+
+// templatesOf is the directory of the templates that differ by store.
+func (s Store) templatesOf(kind string) string {
+	if s == DynamoDB {
+		return "dynamodb"
+	}
+	return kind
 }
 
 var (
@@ -37,8 +65,9 @@ var (
 
 // Project writes a new project called name into a directory of that name
 // inside dir, with one app, notes, to start from. module is the project's
-// Go module path; if empty it is the name.
-func Project(dir, name, module string) (string, error) {
+// Go module path; if empty it is the name. store is where it keeps its
+// data.
+func Project(dir, name, module string, store Store) (string, error) {
 	if !projectName.MatchString(name) {
 		return "", fmt.Errorf("%q is not a project name: use letters, digits, - and _, starting with a letter", name)
 	}
@@ -55,11 +84,12 @@ func Project(dir, name, module string) (string, error) {
 		return "", err
 	}
 
-	v := values{Name: name, Module: module, Package: "notes", Model: "Note", Route: "notes", GoVersion: goVersion()}
+	v := values{Name: name, Module: module, Package: "notes", Model: "Note", Route: "notes", GoVersion: goVersion(), Dynamo: store == DynamoDB}
+	from := store.templatesOf("project")
 	files := map[string]string{
-		"main.go":         "project/main.go.tmpl",
-		"project.go":      "project/project.go.tmpl",
-		"project_test.go": "project/project_test.go.tmpl",
+		"main.go":         from + "/main.go.tmpl",
+		"project.go":      from + "/project.go.tmpl",
+		"project_test.go": from + "/project_test.go.tmpl",
 		"go.mod":          "project/go.mod.tmpl",
 		".gitignore":      "project/gitignore.tmpl",
 		"README.md":       "project/README.md.tmpl",
@@ -69,7 +99,7 @@ func Project(dir, name, module string) (string, error) {
 			return "", err
 		}
 	}
-	if err := writeApp(filepath.Join(root, "apps", v.Package), v); err != nil {
+	if err := writeApp(filepath.Join(root, "apps", v.Package), v, store); err != nil {
 		return "", err
 	}
 	return root, nil
@@ -77,8 +107,8 @@ func Project(dir, name, module string) (string, error) {
 
 // App writes a new app into a directory called name inside dir. model is
 // the name of its model type; if empty it is made from the app's name:
-// the app "notes" gets the model "Note".
-func App(dir, name, model string) (string, error) {
+// the app "notes" gets the model "Note". store is where it keeps its data.
+func App(dir, name, model string, store Store) (string, error) {
 	if !packageName.MatchString(name) || token.IsKeyword(name) {
 		return "", fmt.Errorf("%q is not an app name: an app is a Go package, so use lower case letters, digits and _, starting with a letter", name)
 	}
@@ -94,7 +124,7 @@ func App(dir, name, model string) (string, error) {
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return "", err
 	}
-	if err := writeApp(root, values{Package: name, Model: model, Route: strings.ReplaceAll(name, "_", "-")}); err != nil {
+	if err := writeApp(root, values{Package: name, Model: model, Route: strings.ReplaceAll(name, "_", "-")}, store); err != nil {
 		return "", err
 	}
 	return root, nil
@@ -124,10 +154,11 @@ func ModelName(app string) string {
 	return name
 }
 
-func writeApp(root string, v values) error {
+func writeApp(root string, v values, store Store) error {
+	from := store.templatesOf("app")
 	for file, tmpl := range map[string]string{
-		"models.go": "app/models.go.tmpl",
-		"app.go":    "app/app.go.tmpl",
+		"models.go": from + "/models.go.tmpl",
+		"app.go":    from + "/app.go.tmpl",
 	} {
 		if err := write(filepath.Join(root, file), tmpl, v); err != nil {
 			return err

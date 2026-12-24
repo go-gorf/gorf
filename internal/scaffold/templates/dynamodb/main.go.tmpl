@@ -1,0 +1,86 @@
+// Command {{.Name}} is a gorf project that keeps its data in DynamoDB.
+//
+// It reads its settings from the environment, all optional: SECRET signs
+// the tokens of users who sign in, ADDR, such as "localhost:9000", says
+// where to listen, and ADMIN=off leaves the admin out.
+//
+// Which DynamoDB it talks to is the environment's too. With
+// DYNAMODB_ENDPOINT, such as http://localhost:8000, it is DynamoDB Local,
+// and the tables are made when the program starts. Without it, it is the
+// AWS account and region the environment gives (AWS_PROFILE, AWS_REGION),
+// where the tables are made with the rest of the infrastructure.
+package main
+
+import (
+	"context"
+	"log"
+	"os"
+
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/config"
+	"github.com/aws/aws-sdk-go-v2/credentials"
+	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
+	"github.com/go-gorf/gorf/auth"
+	"github.com/go-gorf/gorf/dynamo"
+)
+
+func main() {
+	ctx := context.Background()
+	client, err := database(ctx, os.Getenv("DYNAMODB_ENDPOINT"))
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	// Without a SECRET one is made up for this run, which is fine while
+	// developing: set one before the project is used for real.
+	project, users, err := newProject(client, auth.SecretOr(os.Getenv("SECRET")), os.Getenv("ADDR"))
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	// `gorf createuser`, `gorf changepassword` and the other user commands
+	// end up here.
+	if done, err := users.Manage(ctx, os.Args[1:], os.Stdin, os.Stdout); done {
+		if err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
+
+	// On the first run there is nobody to sign in as, so a superuser is
+	// made and its password shown, once.
+	password, err := users.EnsureAdmin(ctx, "admin@example.com")
+	if err != nil {
+		log.Fatal(err)
+	}
+	if password != "" {
+		log.Printf("Made the first user. Sign in at /admin as admin@example.com with the password %s", password)
+	}
+
+	log.Fatal(project.Run())
+}
+
+// database returns the DynamoDB client. Given the endpoint of DynamoDB
+// Local it also makes the project's tables there.
+func database(ctx context.Context, endpoint string) (*dynamodb.Client, error) {
+	if endpoint == "" {
+		cfg, err := config.LoadDefaultConfig(ctx)
+		if err != nil {
+			return nil, err
+		}
+		return dynamodb.NewFromConfig(cfg), nil
+	}
+	// DynamoDB Local takes any region and any credentials.
+	cfg, err := config.LoadDefaultConfig(ctx, config.WithRegion("local"),
+		config.WithCredentialsProvider(credentials.NewStaticCredentialsProvider("local", "local", "")))
+	if err != nil {
+		return nil, err
+	}
+	client := dynamodb.NewFromConfig(cfg, func(o *dynamodb.Options) { o.BaseEndpoint = aws.String(endpoint) })
+	for _, table := range tables {
+		if err := dynamo.CreateTable(ctx, client, table); err != nil {
+			return nil, err
+		}
+	}
+	return client, nil
+}

@@ -1,0 +1,75 @@
+package main
+
+import (
+	"os"
+
+	"github.com/go-gorf/gorf"
+	"github.com/go-gorf/gorf/admin"
+	"github.com/go-gorf/gorf/auth"
+	"github.com/go-gorf/gorf/auth/local"
+	"github.com/go-gorf/gorf/dynamo"
+
+	"{{.Module}}/apps/{{.Package}}"
+)
+
+// The project's tables. Each has one key, a string named "pk". A new
+// app's table is added here, and to whatever makes the infrastructure.
+const (
+	usersTable  = "{{.Name}}-users"
+	groupsTable = "{{.Name}}-groups"
+	{{.Package}}Table  = "{{.Name}}-{{.Route}}"
+)
+
+var tables = []string{usersTable, groupsTable, {{.Package}}Table}
+
+// newProject puts the project together: who can sign in, its apps, and
+// the admin that manages their data. A new app is added to the list at
+// the end, and its models to the admin.
+func newProject(client dynamo.Client, secret []byte, addr string) (*gorf.Project, *local.App, error) {
+	// Users are kept in the project's own tables and sign in with an
+	// email and a password. To sign in with Google, Auth0, Keycloak or
+	// Cognito instead, see https://go-gorf.github.io/gorf/auth/.
+	tokens, err := auth.NewHMAC(secret)
+	if err != nil {
+		return nil, nil, err
+	}
+	userRepo, err := dynamo.NewRepository[local.User](client, usersTable)
+	if err != nil {
+		return nil, nil, err
+	}
+	groupRepo, err := dynamo.NewRepository[local.Group](client, groupsTable)
+	if err != nil {
+		return nil, nil, err
+	}
+	users, err := local.NewWith(local.Stores{Users: userRepo, Groups: groupRepo}, tokens)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	{{.Package}}App, err := {{.Package}}.New(client, {{.Package}}Table)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	// The admin, at /admin, is for staff, who see the models their
+	// permissions allow. ADMIN=off leaves it out altogether.
+	site := admin.New(admin.Options{
+		Title:    "{{.Name}} admin",
+		Login:    users.Login,
+		Disabled: os.Getenv("ADMIN") == "off",
+	})
+	admin.Register(site, {{.Package}}App.Repo)
+	users.Admin(site) // the users and their groups
+
+	project, err := gorf.New(gorf.Settings{
+		Title:          "{{.Name}}",
+		Version:        "0.1.0",
+		Addr:           addr, // ":8080" when empty
+		Authenticators: []gorf.Authenticator{tokens},
+	},
+		users,
+		{{.Package}}App,
+		site,
+	)
+	return project, users, err
+}

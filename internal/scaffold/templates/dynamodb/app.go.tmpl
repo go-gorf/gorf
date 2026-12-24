@@ -1,0 +1,40 @@
+package {{.Package}}
+
+import (
+	"github.com/go-gorf/gorf"
+	"github.com/go-gorf/gorf/dynamo"
+)
+
+// App is the {{.Package}} app.
+type App struct {
+	// Repo stores the app's {{.Model}} objects; register it with the admin
+	// to manage them there.
+	Repo *dynamo.Repository[{{.Model}}]
+}
+
+// New returns the app, keeping its data in that DynamoDB table.
+func New(client dynamo.Client, table string) (*App, error) {
+	repo, err := dynamo.NewRepository[{{.Model}}](client, table)
+	if err != nil {
+		return nil, err
+	}
+	return &App{Repo: repo}, nil
+}
+
+// Name implements gorf.App.
+func (a *App) Name() string { return "{{.Package}}" }
+
+// Setup has nothing to do: the table is made with the infrastructure.
+func (a *App) Setup(*gorf.Project) error { return nil }
+
+// Routes serves the app's resources. Anyone may read; only a signed-in
+// user may change anything. A table is searched but not sorted, and its
+// list is paged by cursor.
+func (a *App) Routes(r *gorf.Router) {
+	resource := &gorf.ViewSet[{{.Model}}]{
+		Repo:         a.Repo,
+		Permissions:  []gorf.Permission{gorf.IsAuthenticatedOrReadOnly},
+		SearchFields: []string{"title", "body"},
+	}
+	resource.Register(r.Group("/api"), "/{{.Route}}")
+}

@@ -16,6 +16,8 @@ Notable changes to gorf. The format follows
   pages by cursor takes `?cursor=` and leaves `count` out, and one that
   asks for search or sorting the store lacks stops the program at start.
   `gorf.Page.Count` is a pointer for that reason.
+- `gorf startproject --store dynamodb` and `gorf startapp --store dynamodb`
+  write a project and an app that keep their data in DynamoDB.
 - The users app keeps its users in any store: `local.NewWith(local.Stores{...}, tokens)`.
   `local.New(db, tokens)` is as before.
 - The admin follows the store: no count and no sortable columns where the

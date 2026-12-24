@@ -31,16 +31,21 @@ func version() string {
 }
 
 func newInit() *cobra.Command {
-	var module string
+	var module, store string
 	var noTidy bool
 	cmd := &cobra.Command{
 		Use:   "startproject <name>",
 		Short: "Write a new project into a directory of that name",
 		Example: `  gorf startproject shop
-  gorf startproject shop --module github.com/acme/shop`,
+  gorf startproject shop --module github.com/acme/shop
+  gorf startproject shop --store dynamodb`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			root, err := scaffold.Project(".", args[0], module)
+			kept, err := scaffold.ParseStore(store)
+			if err != nil {
+				return err
+			}
+			root, err := scaffold.Project(".", args[0], module, kept)
 			if err != nil {
 				return err
 			}
@@ -52,36 +57,51 @@ func newInit() *cobra.Command {
 					return fmt.Errorf("the project is written, but go mod tidy failed in it: %w", err)
 				}
 			}
+			if kept == scaffold.DynamoDB {
+				fmt.Fprintf(out, "\nIt keeps its data in DynamoDB. To run it against DynamoDB Local:\n\n  cd %s\n  DYNAMODB_ENDPOINT=http://localhost:8000 gorf runserver\n\nIts README says how to start DynamoDB Local and how to run it on AWS.\nThen open http://localhost:8080/docs\n", root)
+				return nil
+			}
 			fmt.Fprintf(out, "\nTo run it:\n\n  cd %s\n  gorf runserver\n\nThen open http://localhost:8080/docs\n", root)
 			return nil
 		},
 	}
 	cmd.Flags().StringVar(&module, "module", "", "the project's Go module path (default: its name)")
+	cmd.Flags().StringVar(&store, "store", "gorm", "where the project keeps its data: gorm (a SQL database) or dynamodb")
 	cmd.Flags().BoolVar(&noTidy, "no-tidy", false, "do not run go mod tidy in the new project")
 	return cmd
 }
 
 func newApp() *cobra.Command {
-	var model string
+	var model, store string
 	cmd := &cobra.Command{
 		Use:   "startapp <name>",
 		Short: "Write a new app into a directory of that name",
 		Long: `Write a new app into a directory of that name, inside the current one.
 Run it from the project's apps directory.`,
 		Example: `  cd apps && gorf startapp orders
-  gorf startapp blog_posts --model Post`,
+  gorf startapp blog_posts --model Post
+  gorf startapp orders --store dynamodb`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			root, err := scaffold.App(".", args[0], model)
+			kept, err := scaffold.ParseStore(store)
 			if err != nil {
 				return err
 			}
+			root, err := scaffold.App(".", args[0], model, kept)
+			if err != nil {
+				return err
+			}
+			made := args[0] + ".New(db)"
+			if kept == scaffold.DynamoDB {
+				made = args[0] + ".New(client, table), with a table of its own,"
+			}
 			fmt.Fprintf(cmd.OutOrStdout(),
-				"Wrote the app %s.\nIn project.go, import it, make it with %s.New(db), add it to the apps in newProject and register its Repo with the admin.\n", root, args[0])
+				"Wrote the app %s.\nIn project.go, import it, make it with %s add it to the apps in newProject and register its Repo with the admin.\n", root, made)
 			return nil
 		},
 	}
 	cmd.Flags().StringVar(&model, "model", "", `the name of the app's model (default: made from the app's name, "notes" gives Note)`)
+	cmd.Flags().StringVar(&store, "store", "gorm", "where the app keeps its data: gorm or dynamodb, as the project does")
 	return cmd
 }
 
