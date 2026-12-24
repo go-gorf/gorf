@@ -86,7 +86,9 @@ A request goes through the Gin engine and the authenticators to the routes
 your apps registered. A `ViewSet` checks permissions, reads and validates
 the body, and asks a `Repository` for the data: `gormi` is the repository
 for GORM, `dynamo` the one for DynamoDB, and any other store can be put
-behind the same interface.
+behind the same interface. Neither is a wall around its database:
+[GORM and DynamoDB's SDK](https://go-gorf.github.io/gorf/control/) are
+there to use directly when a query calls for it.
 
 The images, one for light pages and one for dark, are exported from [docs/architecture.drawio](docs/architecture.drawio);
 edit that file in [Draw.io](https://www.drawio.com), run `just diagram`, and

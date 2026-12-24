@@ -6,6 +6,14 @@ Notable changes to gorf. The format follows
 
 ## Unreleased
 
+- A way past the stores for those who want the database itself. A GORM
+  repository gives its `*gorm.DB` with `DB(ctx)`, and `With(scopes...)`
+  returns a repository over a query of your own, a join, a preload, a
+  condition, which a ViewSet and the admin serve like any other. A
+  DynamoDB repository gives its `Client()` and `Table()`, an object's
+  `Key(id)` and `Item(obj)`, and turns the SDK's items into `Objects`,
+  so a query on an index of your own runs beside it. The guide has a
+  page for it, "Taking control".
 - One sign-in for gorf's pages, as in Django REST framework: whoever is
   signed in to the admin is signed in to the browsable API, and a plain
   link to the API knows them too. The pages keep the token in a cookie,

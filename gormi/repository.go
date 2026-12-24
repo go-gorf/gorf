@@ -38,6 +38,8 @@ type Repository[T any] struct {
 	// kept are the columns an update leaves alone: the key and the time
 	// of creation.
 	kept []string
+	// scopes shape every query that reads or picks objects; see With.
+	scopes []func(*gorm.DB) *gorm.DB
 }
 
 var _ gorf.Repository[Model] = (*Repository[Model])(nil)
@@ -71,14 +73,53 @@ func MustRepository[T any](db *gorm.DB) *Repository[T] {
 	return repo
 }
 
+// DB returns the GORM database the repository keeps its objects in, for
+// whatever the repository does not do itself: a join, a report, a
+// transaction, raw SQL. It is set to the model and carries the
+// repository's scopes, so it starts where the repository's own queries do:
+//
+//	var late []Todo
+//	err := todos.DB(ctx).Where("due < ?", time.Now()).Order("due").Find(&late).Error
+func (r *Repository[T]) DB(ctx context.Context) *gorm.DB {
+	return r.query(ctx).Model(new(T))
+}
+
+// With returns a repository whose queries are shaped by GORM scopes: the
+// lists it returns and the objects it gets, updates and deletes are those
+// the scopes leave. Anything GORM can add to a query fits, a Where, a
+// Joins, a Preload, so a ViewSet and the admin work over a query of your
+// own. Create is not affected.
+//
+//	open := todos.With(func(db *gorm.DB) *gorm.DB {
+//		return db.Where("done = ?", false).Preload("Tags")
+//	})
+//
+// A scope is the same for every request; to narrow by who is asking, use
+// a ViewSet's Scope. The repository it is called on is left as it was.
+func (r *Repository[T]) With(scopes ...func(*gorm.DB) *gorm.DB) *Repository[T] {
+	shaped := *r
+	shaped.scopes = append(append([]func(*gorm.DB) *gorm.DB(nil), r.scopes...), scopes...)
+	return &shaped
+}
+
+// query starts a query of the repository's own.
+func (r *Repository[T]) query(ctx context.Context) *gorm.DB {
+	tx := r.db.WithContext(ctx)
+	if len(r.scopes) > 0 {
+		tx = tx.Scopes(r.scopes...)
+	}
+	return tx
+}
+
 // column returns the database column of a struct field, quoted by GORM
-// when it is used.
+// when it is used, and named with its table, so that it is still the
+// model's own column in a query that joins others.
 func (r *Repository[T]) column(field string) (clause.Column, error) {
 	f := r.schema.LookUpField(field)
 	if f == nil || f.DBName == "" {
 		return clause.Column{}, fmt.Errorf("gormi: %s has no column for %q", r.schema.Name, field)
 	}
-	return clause.Column{Name: f.DBName}, nil
+	return clause.Column{Table: clause.CurrentTable, Name: f.DBName}, nil
 }
 
 // byID is the condition that picks the object with that id. An id that
@@ -99,13 +140,13 @@ func (r *Repository[T]) byID(id string) (clause.Expression, error) {
 		}
 		value = n
 	}
-	return clause.Eq{Column: clause.Column{Name: r.key.DBName}, Value: value}, nil
+	return clause.Eq{Column: clause.Column{Table: clause.CurrentTable, Name: r.key.DBName}, Value: value}, nil
 }
 
 // List implements gorf.Repository.
 func (r *Repository[T]) List(ctx context.Context, q gorf.Query) (gorf.Listing[T], error) {
 	var none gorf.Listing[T]
-	tx := r.db.WithContext(ctx).Model(new(T))
+	tx := r.query(ctx).Model(new(T))
 	for _, f := range q.Filters {
 		col, err := r.column(f.Field)
 		if err != nil {
@@ -163,7 +204,7 @@ func (r *Repository[T]) Get(ctx context.Context, id string) (*T, error) {
 		return nil, err
 	}
 	obj := new(T)
-	err = r.db.WithContext(ctx).Where(where).Take(obj).Error
+	err = r.query(ctx).Where(where).Take(obj).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, gorf.ErrNotFound
 	}
@@ -185,6 +226,10 @@ func (r *Repository[T]) Update(ctx context.Context, id string, obj *T) error {
 	if err != nil {
 		return err
 	}
+	// Only an object the scopes leave can be changed.
+	if _, err := r.Get(ctx, id); err != nil {
+		return err
+	}
 	res := r.db.WithContext(ctx).Model(new(T)).Where(where).Select("*").Omit(r.kept...).Updates(obj)
 	if res.Error != nil {
 		return res.Error
@@ -202,6 +247,12 @@ func (r *Repository[T]) Delete(ctx context.Context, id string) error {
 	where, err := r.byID(id)
 	if err != nil {
 		return err
+	}
+	if len(r.scopes) > 0 {
+		// Only an object the scopes leave can be deleted.
+		if _, err := r.Get(ctx, id); err != nil {
+			return err
+		}
 	}
 	res := r.db.WithContext(ctx).Where(where).Delete(new(T))
 	if res.Error != nil {

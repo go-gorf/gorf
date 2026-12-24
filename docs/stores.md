@@ -19,6 +19,10 @@ different models.
 `gorf startproject shop` writes a project on GORM and SQLite, and
 `gorf startproject shop --store dynamodb` one on DynamoDB.
 
+Neither store is a wall around its database. For a query the repository
+does not do, GORM and DynamoDB's SDK are there to use directly, on the
+same data: see [taking control](control.md).
+
 ## GORM
 
 ```go

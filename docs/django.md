@@ -43,6 +43,8 @@ The names are Django's on purpose. There are also `gorf createuser`,
 | `Meta.fields`, `exclude`, `read_only_fields`, `write_only` | `Fields`, `Exclude`, `ReadOnly`, `WriteOnly` on a [`gorf.Serializer`](viewsets.md#serializers) |
 | `SerializerMethodField`, `validate()` | The serializer's `Computed` and `Validate` |
 | `get_queryset()` | [`Scope`](viewsets.md#scope) on a ViewSet |
+| A custom queryset or manager, `select_related`, `prefetch_related` | [`With`](control.md#a-repository-over-your-own-query) on a GORM repository |
+| `Model.objects` for anything else, `transaction.atomic`, raw SQL | [`DB`](control.md#gorm-itself) on a GORM repository: GORM itself |
 | `ModelViewSet` | `gorf.ViewSet[T]` |
 | The browsable API | [Comes with the admin](browse.md) |
 | A router's `register` | `viewset.Register(r, "/todos")` |

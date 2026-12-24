@@ -131,6 +131,42 @@ func MustRepository[T any](client Client, table string) *Repository[T] {
 	return repo
 }
 
+// Client returns the DynamoDB client the repository uses, and Table the
+// name of its table, for what the repository does not do itself. Client
+// is the few calls the repository needs; for the rest of the SDK, a Query
+// on an index say, keep the *dynamodb.Client the repository was made
+// with and use it beside this one.
+func (r *Repository[T]) Client() Client { return r.client }
+
+// Table returns the name of the repository's table.
+func (r *Repository[T]) Table() string { return r.table }
+
+// Key returns the key of the object with that id, as the SDK takes it in
+// a GetItem, an UpdateItem or a ConditionCheck.
+func (r *Repository[T]) Key(id string) map[string]types.AttributeValue { return keyOf(id) }
+
+// Item returns an object as the table keeps it, key included, for a
+// write of your own.
+func (r *Repository[T]) Item(obj *T) (map[string]types.AttributeValue, error) { return r.item(obj) }
+
+// Objects turns items the SDK returned, from a Query or a Scan of your
+// own, into the model's objects. The rows the repository keeps for
+// itself, its counter and its unique values, are left out.
+func (r *Repository[T]) Objects(items []map[string]types.AttributeValue) ([]T, error) {
+	objects := make([]T, 0, len(items))
+	for _, item := range items {
+		if pk, _ := item[keyName].(*types.AttributeValueMemberS); pk != nil && !usable(pk.Value) {
+			continue
+		}
+		obj, err := r.object(item)
+		if err != nil {
+			return nil, err
+		}
+		objects = append(objects, *obj)
+	}
+	return objects, nil
+}
+
 // Abilities implements gorf.Able.
 func (r *Repository[T]) Abilities() gorf.Abilities {
 	return gorf.Abilities{Search: true}
