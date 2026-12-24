@@ -30,6 +30,9 @@ The first release.
   program.
 - `gorf init`, `gorf app` and `gorf run`, with the templates built in. A
   new project has users, the admin and a first test.
+- Settings of your own: `Settings.Custom`, read back by type with
+  `gorf.SettingsOf[T]`, and `gorf.LoadEnv` to fill a struct from the
+  environment.
 - Errors are answered as `{"status", "message", "fields"}`.
 - A guide at https://go-gorf.github.io/gorf/.
 

@@ -25,6 +25,7 @@ log.Fatal(project.Run())
 | `Authenticators` | Find out who sent each request; see [authentication](auth.md) |
 | `Middleware` | Gin middleware for every request |
 | `DisableDocs` | Leaves out `/openapi.json` and `/docs` |
+| `Custom` | The project's [own settings](#your-own-settings), one value of each type |
 
 Nothing is global: two projects can live in one program, and a test builds
 its own. `project.ServeHTTP` takes a request directly, so tests need no
@@ -36,6 +37,45 @@ project.ServeHTTP(w, httptest.NewRequest("GET", "/api/todos", nil))
 ```
 
 Every project serves `GET /health`, which answers `{"status": "ok"}`.
+
+## Your own settings
+
+`gorf.Settings` has what gorf itself needs. What your apps need goes in
+structs of your own, one for each app that wants one. Give them to the
+project in `Custom`, and an app reads its own back by its type:
+
+```go
+type ShopSettings struct {
+	Currency string        `env:"SHOP_CURRENCY" default:"EUR"`
+	APIKey   string        `env:"SHOP_API_KEY,required"`
+	Timeout  time.Duration `env:"SHOP_TIMEOUT" default:"5s"`
+}
+
+var shop ShopSettings
+if err := gorf.LoadEnv(&shop); err != nil {
+	log.Fatal(err) // names every variable that is missing or wrong
+}
+
+project, err := gorf.New(gorf.Settings{
+	Custom: []any{shop},
+}, catalogue.New(db))
+```
+
+```go
+func (a *App) Setup(p *gorf.Project) error {
+	a.settings = gorf.MustSettingsOf[ShopSettings](p)
+	return nil
+}
+```
+
+There are no names to misspell: a wrong type does not compile, and
+`MustSettingsOf` stops the program as it starts if the project was built
+without them. `gorf.SettingsOf[T](p)` returns the value and whether it is
+there, for settings an app can do without.
+
+`gorf.LoadEnv` is optional; the struct can be filled any way you like. It
+reads strings, booleans, numbers and durations, and never repeats a
+variable's value in an error, since it may be a secret.
 
 ## An app
 

@@ -9,6 +9,7 @@ package gorf
 import (
 	"fmt"
 	"net/http"
+	"reflect"
 
 	"github.com/gin-gonic/gin"
 )
@@ -27,6 +28,9 @@ type Settings struct {
 	Middleware []gin.HandlerFunc
 	// DisableDocs leaves out /openapi.json and /docs.
 	DisableDocs bool
+	// Custom holds the project's own settings: one value of each type an
+	// app wants, which the app reads back with SettingsOf.
+	Custom []any
 }
 
 // Project is a configured set of apps behind one router.
@@ -35,6 +39,7 @@ type Project struct {
 	engine   *gin.Engine
 	apps     []App
 	doc      *document
+	custom   map[reflect.Type]any
 }
 
 // New builds a project: it sets every app up, in the order given, and
@@ -50,6 +55,11 @@ func New(settings Settings, apps ...App) (*Project, error) {
 		settings.Addr = ":8080"
 	}
 
+	custom, err := customSettings(settings.Custom)
+	if err != nil {
+		return nil, err
+	}
+
 	engine := gin.New()
 	engine.Use(gin.Logger(), gin.CustomRecovery(recovered))
 	engine.NoRoute(func(c *gin.Context) { Fail(c, NotFound("no such route")) })
@@ -61,6 +71,7 @@ func New(settings Settings, apps ...App) (*Project, error) {
 	p := &Project{
 		settings: settings,
 		engine:   engine,
+		custom:   custom,
 		doc:      &document{title: settings.Title, version: settings.Version},
 	}
 	engine.GET("/health", health)
