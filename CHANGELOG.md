@@ -6,6 +6,13 @@ Notable changes to gorf. The format follows
 
 ## Unreleased
 
+- The admin is laid out as Django's: a bar across the top with the site's
+  name, who is signed in and Log out; breadcrumbs; the models down the
+  left, with a box to filter them and a way to fold them away; and a
+  first page that lists every model with Add and Change.
+- A list can delete the rows that are ticked, after asking.
+- A form has Save, "Save and add another" and "Save and continue editing".
+
 ## 0.2.0
 
 - Groups and permissions in Django's manner. Users hold permissions named

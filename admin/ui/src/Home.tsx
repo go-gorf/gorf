@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import { api, ApiError } from "./api";
-import { plural } from "./format";
 import { href } from "./router";
 import type { Site } from "./types";
 
-// The first page: every model with how many objects it has.
+// The first page, Django's "Site administration": every model with how
+// many objects it has and the ways in.
 export function Home({ site, onSessionEnded }: { site: Site; onSessionEnded: () => void }) {
   const [counts, setCounts] = useState<Record<string, number>>({});
 
@@ -26,28 +26,43 @@ export function Home({ site, onSessionEnded }: { site: Site; onSessionEnded: () 
   return (
     <>
       <header className="page-head">
-        <div>
-          <h1>{site.title}</h1>
-          <p className="muted">{site.user ? `Signed in as ${site.user}` : "Manage this project's data."}</p>
-        </div>
+        <h1>Site administration</h1>
       </header>
       {site.models.length === 0 ? (
         <div className="empty">
-          <h2>No models yet</h2>
+          <h2>Nothing to manage yet</h2>
           <p className="muted">
-            Add one with <code>admin.Register(site, repo)</code>.
+            Either no model is registered (<code>admin.Register(site, repo)</code>) or you have no permission to
+            view any.
           </p>
         </div>
       ) : (
-        <div className="cards">
-          {site.models.map((model) => (
-            <a key={model.slug} className="card" href={href(model.slug)}>
-              <span className="card-name">{model.name}</span>
-              <span className="card-count">
-                {model.slug in counts ? plural(counts[model.slug], "object") : " "}
-              </span>
-            </a>
-          ))}
+        <div className="module wide">
+          <div className="module-title">Models</div>
+          <table className="index">
+            <tbody>
+              {site.models.map((model) => (
+                <tr key={model.slug}>
+                  <th scope="row">
+                    <a href={href(model.slug)}>{model.name}</a>
+                  </th>
+                  <td className="count">{model.slug in counts ? counts[model.slug].toLocaleString() : ""}</td>
+                  <td className="link">
+                    {model.can?.add !== false && (
+                      <a className="add" href={href(model.slug, "new")}>
+                        <span aria-hidden="true">+</span> Add
+                      </a>
+                    )}
+                  </td>
+                  <td className="link">
+                    <a className="change" href={href(model.slug)}>
+                      {model.can?.change !== false ? "✎ Change" : "View"}
+                    </a>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       )}
     </>

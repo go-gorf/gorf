@@ -13,11 +13,16 @@ interface Props {
   onSessionEnded: () => void;
 }
 
-// The frame around every page: the models on the left, the page on the
-// right, and a line at the bottom that says what just happened.
+const navKey = "gorf-admin-nav";
+
+// The frame around every page, laid out as Django's admin is: a bar
+// across the top with the site's name and who is signed in, the way back
+// under it, the models down the left, and the page beside them.
 export function Shell({ site, onSignOut, onSessionEnded }: Props) {
   const route = useRoute();
   const [toast, setToast] = useState("");
+  const [filter, setFilter] = useState("");
+  const [open, setOpen] = useState(() => localStorage.getItem(navKey) !== "closed");
   const model = site.models.find((m) => m.slug === route.slug);
 
   const say = useCallback((message: string) => {
@@ -25,51 +30,107 @@ export function Shell({ site, onSignOut, onSessionEnded }: Props) {
     window.setTimeout(() => setToast((current) => (current === message ? "" : current)), 3500);
   }, []);
 
+  const toggle = () => {
+    localStorage.setItem(navKey, open ? "closed" : "open");
+    setOpen(!open);
+  };
+
+  const wanted = filter.trim().toLowerCase();
+  const shown = site.models.filter((m) => m.name.toLowerCase().includes(wanted));
+
   return (
     <div className="shell">
-      <aside className="sidebar">
+      <header className="topbar">
         <a className="brand" href={href()}>
           <Logo size={30} />
           <span>{site.title}</span>
         </a>
-        <div className="nav-label">Models</div>
-        <nav>
-          {site.models.map((m) => (
-            <a key={m.slug} href={href(m.slug)} className={m.slug === route.slug ? "current" : undefined}>
-              {m.name}
-            </a>
-          ))}
-          {site.models.length === 0 && <span className="muted nav-empty">None registered</span>}
-        </nav>
-        <ThemeSwitch />
-        <div className="account">
-          <div className="avatar" aria-hidden="true">
-            {(site.user || "?").charAt(0).toUpperCase()}
-          </div>
-          <div className="who" title={site.user}>
-            {site.user || "Not signed in"}
-          </div>
-          <button className="quiet" onClick={onSignOut}>
-            Sign out
+        <div className="user-tools">
+          {site.user && (
+            <span className="welcome">
+              Welcome, <strong title={site.user}>{site.user}</strong>
+            </span>
+          )}
+          <ThemeSwitch />
+          <button className="on-bar" onClick={onSignOut}>
+            Log out
           </button>
         </div>
-      </aside>
+      </header>
 
-      <main className="page">
-        {!model && <Home site={site} onSessionEnded={onSessionEnded} />}
-        {model && route.id === null && (
-          <ModelList key={model.slug} model={model} query={route.query} onSessionEnded={onSessionEnded} />
+      <nav className="breadcrumbs" aria-label="Where you are">
+        <a href={href()}>Home</a>
+        {model && (
+          <>
+            <span aria-hidden="true">›</span>
+            {route.id === null ? <span>{model.name}</span> : <a href={href(model.slug)}>{model.name}</a>}
+          </>
         )}
         {model && route.id !== null && (
-          <ModelForm
-            key={model.slug + "/" + route.id}
-            model={model}
-            id={route.id === "new" ? null : route.id}
-            say={say}
-            onSessionEnded={onSessionEnded}
-          />
+          <>
+            <span aria-hidden="true">›</span>
+            <span>{route.id === "new" ? "Add" : route.id}</span>
+          </>
         )}
-      </main>
+      </nav>
+
+      <div className={open ? "body" : "body nav-closed"}>
+        <aside className="sidebar" aria-label="Models">
+          <button
+            className="nav-toggle"
+            onClick={toggle}
+            aria-expanded={open}
+            title={open ? "Hide the list of models" : "Show the list of models"}
+          >
+            <span aria-hidden="true">{open ? "«" : "»"}</span>
+            <span className="sr">{open ? "Hide the list of models" : "Show the list of models"}</span>
+          </button>
+          {open && (
+            <>
+              <input
+                type="search"
+                className="nav-filter"
+                placeholder="Start typing to filter…"
+                aria-label="Filter the models"
+                value={filter}
+                onChange={(e) => setFilter(e.target.value)}
+              />
+              <div className="module">
+                <div className="module-title">Models</div>
+                {shown.map((m) => (
+                  <div key={m.slug} className={m.slug === route.slug ? "module-row current" : "module-row"}>
+                    <a href={href(m.slug)}>{m.name}</a>
+                    {m.can?.add !== false && (
+                      <a className="add" href={href(m.slug, "new")} aria-label={`Add ${m.name}`}>
+                        <span aria-hidden="true">+</span> Add
+                      </a>
+                    )}
+                  </div>
+                ))}
+                {shown.length === 0 && (
+                  <div className="module-row muted">{site.models.length === 0 ? "None registered" : "No model matches"}</div>
+                )}
+              </div>
+            </>
+          )}
+        </aside>
+
+        <main className="page">
+          {!model && <Home site={site} onSessionEnded={onSessionEnded} />}
+          {model && route.id === null && (
+            <ModelList key={model.slug} model={model} query={route.query} say={say} onSessionEnded={onSessionEnded} />
+          )}
+          {model && route.id !== null && (
+            <ModelForm
+              key={model.slug + "/" + route.id}
+              model={model}
+              id={route.id === "new" ? null : route.id}
+              say={say}
+              onSessionEnded={onSessionEnded}
+            />
+          )}
+        </main>
+      </div>
 
       {toast && (
         <div className="toast" role="status">

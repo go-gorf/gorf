@@ -86,7 +86,9 @@ see [The gorf command](cli.md).
   And they are not rows of their own; a group lists the names it gives.
 - **Types instead of serializers.** What a serializer class would say is
   said by the struct and its tags, and checked by the compiler.
-- **The admin is a React app** compiled into your program. It has lists,
-  search, sorting, forms, groups and permissions. It does not yet have
-  Django's filters in the sidebar, actions on many rows at once, inlines
-  or a history of changes.
+- **The admin is a React app** compiled into your program, laid out as
+  Django's is: the site's name and who is signed in across the top, the
+  way back under it, the models down the left, "Select todo to change",
+  "Delete selected" and the three Save buttons. It does not yet have
+  Django's filters beside a list, actions of your own, inlines or a
+  history of changes.

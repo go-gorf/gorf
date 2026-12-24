@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { api, ApiError } from "./api";
-import { label, show } from "./format";
+import { idOf, label, show } from "./format";
 import { go, href } from "./router";
 import type { Field, Model, Row } from "./types";
 
@@ -59,6 +59,7 @@ export function ModelForm({ model, id, say, onSessionEnded }: Props) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const name = model.name.toLowerCase();
 
   useEffect(() => {
     if (id === null) return;
@@ -80,8 +81,10 @@ export function ModelForm({ model, id, say, onSessionEnded }: Props) {
     };
   }, [model, id, onSessionEnded]);
 
-  async function save(event: FormEvent) {
-    event.preventDefault();
+  // Where to go once saved, as Django's three buttons have it.
+  type Then = "list" | "another" | "stay";
+
+  async function save(then: Then) {
     setError("");
     const body: Row = {};
     const found: Record<string, string> = {};
@@ -97,10 +100,19 @@ export function ModelForm({ model, id, say, onSessionEnded }: Props) {
 
     setBusy(true);
     try {
-      if (id === null) await api.create(model.slug, body);
-      else await api.update(model.slug, id, body);
-      say(id === null ? `${model.name} created.` : `${model.name} saved.`);
-      go(model.slug);
+      const saved = id === null ? await api.create(model.slug, body) : await api.update(model.slug, id, body);
+      say(id === null ? `The ${name} was added.` : `The ${name} was changed.`);
+      if (then === "list") return go(model.slug);
+      setBusy(false);
+      if (then === "another") {
+        // Already on the page for a new one: empty it, since the address
+        // does not change.
+        if (id === null) setDraft(draftOf(editable, {}, choices));
+        return go(model.slug, "new");
+      }
+      if (id === null) return go(model.slug, idOf(model, saved));
+      setRow(saved);
+      setDraft(draftOf(editable, saved, choices));
     } catch (err) {
       setBusy(false);
       if (err instanceof ApiError && err.status === 401) return onSessionEnded();
@@ -114,7 +126,7 @@ export function ModelForm({ model, id, say, onSessionEnded }: Props) {
     setBusy(true);
     try {
       await api.remove(model.slug, id);
-      say(`${model.name} deleted.`);
+      say(`The ${name} was deleted.`);
       go(model.slug);
     } catch (err) {
       setBusy(false);
@@ -129,12 +141,7 @@ export function ModelForm({ model, id, say, onSessionEnded }: Props) {
   return (
     <>
       <header className="page-head">
-        <div>
-          <p className="crumbs">
-            <a href={href(model.slug)}>{model.name}</a> <span aria-hidden="true">/</span>
-          </p>
-          <h1>{id === null ? `New ${model.name}` : `${model.name} ${id}`}</h1>
-        </div>
+        <h1>{id === null ? `Add ${name}` : mayChange ? `Change ${name}` : `View ${name}`}</h1>
       </header>
 
       {error && (
@@ -147,7 +154,14 @@ export function ModelForm({ model, id, say, onSessionEnded }: Props) {
 
       {row !== null && (
         <div className="form-layout">
-          <form className="panel" onSubmit={save} noValidate>
+          <form
+            className="panel aligned"
+            noValidate
+            onSubmit={(event: FormEvent) => {
+              event.preventDefault();
+              if (mayChange) void save("list");
+            }}
+          >
             {editable.map((field) => (
               <FieldInput
                 key={field.name}
@@ -159,19 +173,31 @@ export function ModelForm({ model, id, say, onSessionEnded }: Props) {
                 onChange={(value) => set(field.name, value)}
               />
             ))}
-            <div className="actions">
-              {mayChange && (
-                <button className="primary" disabled={busy}>
-                  {busy ? "Saving…" : "Save"}
-                </button>
-              )}
-              <a className="button" href={href(model.slug)}>
-                {mayChange ? "Cancel" : "Back"}
-              </a>
-              <span className="spacer" />
+            <div className="submit-row">
               {id !== null && mayDelete && (
                 <button type="button" className="danger" disabled={busy} onClick={() => setConfirming(true)}>
                   Delete
+                </button>
+              )}
+              <span className="spacer" />
+              {!mayChange && (
+                <a className="button" href={href(model.slug)}>
+                  Close
+                </a>
+              )}
+              {mayChange && model.can?.add !== false && (
+                <button type="button" disabled={busy} onClick={() => void save("another")}>
+                  Save and add another
+                </button>
+              )}
+              {mayChange && (
+                <button type="button" disabled={busy} onClick={() => void save("stay")}>
+                  Save and continue editing
+                </button>
+              )}
+              {mayChange && (
+                <button className="primary" disabled={busy}>
+                  {busy ? "Saving…" : "Save"}
                 </button>
               )}
             </div>
@@ -196,17 +222,17 @@ export function ModelForm({ model, id, say, onSessionEnded }: Props) {
       {confirming && (
         <div className="backdrop" onClick={() => setConfirming(false)}>
           <div className="dialog" role="alertdialog" aria-labelledby="confirm-title" onClick={(e) => e.stopPropagation()}>
-            <h2 id="confirm-title">
-              Delete {model.name} {id}?
-            </h2>
-            <p className="muted">This cannot be undone.</p>
+            <h2 id="confirm-title">Are you sure?</h2>
+            <p className="muted">
+              The {name} {id} will be deleted. This cannot be undone.
+            </p>
             <div className="actions">
               <span className="spacer" />
               <button autoFocus onClick={() => setConfirming(false)}>
-                Cancel
+                No, take me back
               </button>
               <button className="danger solid" disabled={busy} onClick={() => void remove()}>
-                Delete
+                Yes, I'm sure
               </button>
             </div>
           </div>

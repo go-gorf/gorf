@@ -7,12 +7,18 @@ import type { Field, Model, Page, Row } from "./types";
 interface Props {
   model: Model;
   query: URLSearchParams;
+  say: (message: string) => void;
   onSessionEnded: () => void;
 }
 
 // A model's objects as a table that can be searched, sorted and paged.
 // What is shown is all in the address, so a list can be linked to.
-export function ModelList({ model, query, onSessionEnded }: Props) {
+export function ModelList({ model, query, say, onSessionEnded }: Props) {
+  const [chosen, setChosen] = useState<string[]>([]);
+  const [action, setAction] = useState("");
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [reloads, setReloads] = useState(0);
   const [page, setPage] = useState<Page | null>(null);
   const [error, setError] = useState("");
   const [search, setSearch] = useState(query.get("search") ?? "");
@@ -21,6 +27,7 @@ export function ModelList({ model, query, onSessionEnded }: Props) {
   useEffect(() => {
     let current = true;
     setError("");
+    setChosen([]);
     api
       .list(model.slug, new URLSearchParams(key))
       .then((result) => current && setPage(result))
@@ -32,7 +39,22 @@ export function ModelList({ model, query, onSessionEnded }: Props) {
     return () => {
       current = false;
     };
-  }, [model.slug, key, onSessionEnded]);
+  }, [model.slug, key, reloads, onSessionEnded]);
+
+  // Deletes the chosen rows one by one, and says how it went.
+  async function removeChosen() {
+    setBusy(true);
+    const results = await Promise.allSettled(chosen.map((id) => api.remove(model.slug, id)));
+    setBusy(false);
+    setConfirming(false);
+    setAction("");
+    const refused = results.filter((r) => r.status === "rejected");
+    if (refused.some((r) => r.reason instanceof ApiError && r.reason.status === 401)) return onSessionEnded();
+    const done = results.length - refused.length;
+    if (refused.length > 0) setError(`${refused.length} of ${results.length} could not be deleted.`);
+    if (done > 0) say(`Deleted ${plural(done, name)}.`);
+    setReloads((n) => n + 1);
+  }
 
   const change = (values: Record<string, string | null>) => {
     const next = new URLSearchParams(key);
@@ -51,6 +73,13 @@ export function ModelList({ model, query, onSessionEnded }: Props) {
   const columns = model.list
     .map((name) => model.fields.find((f) => f.name === name))
     .filter((f): f is Field => f !== undefined);
+  const name = model.name.toLowerCase();
+  const mayAdd = model.can?.add !== false;
+  const mayChange = model.can?.change !== false;
+  const mayDelete = model.can?.delete !== false;
+  const ids = page?.results.map((row) => idOf(model, row)) ?? [];
+  const all = ids.length > 0 && chosen.length === ids.length;
+  const width = columns.length + (mayDelete ? 1 : 0);
   const ordering = query.get("ordering") ?? "";
   const number = Number(query.get("page") ?? 1);
   const size = page && page.results.length > 0 && page.next ? page.results.length : null;
@@ -59,13 +88,12 @@ export function ModelList({ model, query, onSessionEnded }: Props) {
   return (
     <>
       <header className="page-head">
-        <div>
-          <h1>{model.name}</h1>
-          <p className="muted">{page ? plural(page.count, "object") : " "}</p>
-        </div>
-        {model.can?.add !== false && (
+        <h1>
+          Select {name} to {mayChange ? "change" : "view"}
+        </h1>
+        {mayAdd && (
           <a className="button primary" href={href(model.slug, "new")}>
-            New {model.name}
+            Add {name} <span aria-hidden="true">+</span>
           </a>
         )}
       </header>
@@ -101,10 +129,36 @@ export function ModelList({ model, query, onSessionEnded }: Props) {
         </div>
       )}
 
+      {mayDelete && (
+        <div className="actions-bar">
+          <label htmlFor="action">Action:</label>
+          <select id="action" value={action} onChange={(e) => setAction(e.target.value)}>
+            <option value="">---------</option>
+            <option value="delete">Delete selected {name}s</option>
+          </select>
+          <button disabled={action === "" || chosen.length === 0} onClick={() => setConfirming(true)}>
+            Go
+          </button>
+          <span className="muted">
+            {chosen.length} of {ids.length} selected
+          </span>
+        </div>
+      )}
+
       <div className="table-wrap">
-        <table>
+        <table className="results">
           <thead>
             <tr>
+              {mayDelete && (
+                <th className="tick">
+                  <input
+                    type="checkbox"
+                    aria-label="Select all on this page"
+                    checked={all}
+                    onChange={(e) => setChosen(e.target.checked ? ids : [])}
+                  />
+                </th>
+              )}
               {columns.map((field) => {
                 const sortable = model.sortable.includes(field.name);
                 const direction = ordering === field.name ? "ascending" : ordering === "-" + field.name ? "descending" : undefined;
@@ -130,45 +184,98 @@ export function ModelList({ model, query, onSessionEnded }: Props) {
           </thead>
           <tbody>
             {page?.results.map((row) => (
-              <ListRow key={idOf(model, row)} model={model} columns={columns} row={row} />
+              <ListRow
+                key={idOf(model, row)}
+                model={model}
+                columns={columns}
+                row={row}
+                chosen={mayDelete ? chosen.includes(idOf(model, row)) : undefined}
+                onChoose={(on) =>
+                  setChosen((c) => (on ? [...c, idOf(model, row)] : c.filter((id) => id !== idOf(model, row))))
+                }
+              />
             ))}
             {page && page.results.length === 0 && (
               <tr className="none">
-                <td colSpan={columns.length}>
-                  {query.get("search") ? "Nothing matches that search." : `No ${model.name} yet.`}
+                <td colSpan={width}>
+                  {query.get("search") ? "Nothing matches that search." : `There are no ${name}s yet.`}
                 </td>
               </tr>
             )}
             {!page && !error && (
               <tr className="none">
-                <td colSpan={columns.length}>Loading…</td>
+                <td colSpan={width}>Loading…</td>
               </tr>
             )}
           </tbody>
         </table>
       </div>
 
-      {page && (page.previous || page.next) && (
+      {page && (
         <footer className="pager">
           <span className="muted">
-            {first !== null ? `${first}–${first + page.results.length - 1} of ${page.count.toLocaleString()}` : `Page ${number}`}
+            {first !== null
+              ? `${first}–${first + page.results.length - 1} of ${plural(page.count, name)}`
+              : plural(page.count, name)}
           </span>
-          <button disabled={!page.previous} onClick={() => change({ page: String(number - 1) })}>
-            Previous
-          </button>
-          <button disabled={!page.next} onClick={() => change({ page: String(number + 1) })}>
-            Next
-          </button>
+          {(page.previous || page.next) && (
+            <>
+              <button disabled={!page.previous} onClick={() => change({ page: String(number - 1) })}>
+                Previous
+              </button>
+              <button disabled={!page.next} onClick={() => change({ page: String(number + 1) })}>
+                Next
+              </button>
+            </>
+          )}
         </footer>
+      )}
+
+      {confirming && (
+        <div className="backdrop" onClick={() => setConfirming(false)}>
+          <div className="dialog" role="alertdialog" aria-labelledby="confirm-title" onClick={(e) => e.stopPropagation()}>
+            <h2 id="confirm-title">Are you sure?</h2>
+            <p className="muted">
+              {plural(chosen.length, name)} will be deleted. This cannot be undone.
+            </p>
+            <div className="actions">
+              <span className="spacer" />
+              <button autoFocus onClick={() => setConfirming(false)}>
+                No, take me back
+              </button>
+              <button className="danger solid" disabled={busy} onClick={() => void removeChosen()}>
+                Yes, I'm sure
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </>
   );
 }
 
-function ListRow({ model, columns, row }: { model: Model; columns: Field[]; row: Row }) {
+interface RowProps {
+  model: Model;
+  columns: Field[];
+  row: Row;
+  chosen?: boolean; // undefined when rows cannot be chosen
+  onChoose: (on: boolean) => void;
+}
+
+function ListRow({ model, columns, row, chosen, onChoose }: RowProps) {
   const target = href(model.slug, idOf(model, row));
   return (
-    <tr onClick={() => (location.hash = target)}>
+    <tr onClick={() => (location.hash = target)} className={chosen ? "chosen" : undefined}>
+      {chosen !== undefined && (
+        <td className="tick" onClick={(e) => e.stopPropagation()}>
+          <input
+            type="checkbox"
+            aria-label={`Select ${idOf(model, row)}`}
+            checked={chosen}
+            onChange={(e) => onChoose(e.target.checked)}
+          />
+        </td>
+      )}
       {columns.map((field, index) => {
         const value = row[field.name];
         const cell =

@@ -76,7 +76,7 @@ To decide another way, set `Options.Permissions`.
 
 Being staff opens the door, as in Django; what someone sees inside is
 down to their permissions. A model is shown to those who hold its `view_`
-permission, and the New, Save and Delete buttons to those who hold `add_`,
+permission, and the Add, Save and Delete buttons to those who hold `add_`,
 `change_` and `delete_`. The API refuses the same things, so hiding a
 button is never what keeps someone out. A superuser holds every
 permission. Users of a type that has no permissions, such as
