@@ -100,16 +100,19 @@ admin.Register(site, todoRepo)
 project, err := gorf.New(settings, users, todosApp, site)
 ```
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/img/admin-list-dark.png">
-  <img src="docs/img/admin-list-light.png" alt="The admin's list of todos">
-</picture>
-
-It has a sign-in page, and a switch for light and dark:
+Staff sign in:
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/admin-login-dark.png">
   <img src="docs/img/admin-login-light.png" alt="The admin's sign-in page">
+</picture>
+
+And manage each model from a list that can be searched and sorted, in
+light or dark:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/admin-list-dark.png">
+  <img src="docs/img/admin-list-light.png" alt="The admin's list of todos">
 </picture>
 
 ## Signing in

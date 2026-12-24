@@ -4,6 +4,9 @@ Package `admin` is an app that gives every model you register pages to
 list, search, sort, create, edit and delete its objects. It comes with
 gorf and is switched on in every project `gorf init` writes.
 
+![The admin's sign-in page](img/admin-login-light.png#only-light)
+![The admin's sign-in page](img/admin-login-dark.png#only-dark)
+
 ![The admin's list of todos](img/admin-list-light.png#only-light)
 ![The admin's list of todos](img/admin-list-dark.png#only-dark)
 
@@ -35,9 +38,6 @@ there is no folder of HTML to ship, no Node at build time, and no CDN at
 run time. One build is served at any `Path`.
 
 ## Signing in
-
-![The admin's sign-in page](img/admin-login-light.png#only-light)
-![The admin's sign-in page](img/admin-login-dark.png#only-dark)
 
 `Options.Login` is a function that checks a username and a password and
 returns an access token:
