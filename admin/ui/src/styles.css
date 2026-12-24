@@ -479,39 +479,11 @@ button.on-bar:focus-visible,
   grid-template-columns: 264px minmax(0, 1fr);
 }
 
-.body.nav-closed {
-  grid-template-columns: 36px minmax(0, 1fr);
-}
-
 .sidebar {
   position: relative;
   padding: 16px 12px 24px;
   background: var(--panel);
   border-right: 1px solid var(--line);
-}
-
-.nav-closed .sidebar {
-  padding: 0;
-}
-
-button.nav-toggle {
-  position: absolute;
-  top: 14px;
-  right: -13px;
-  z-index: 1;
-  min-height: 0;
-  width: 26px;
-  height: 26px;
-  padding: 0;
-  border-radius: 50%;
-  color: var(--muted);
-  font-size: 15px;
-  line-height: 1;
-  box-shadow: 0 1px 2px rgb(16 24 40 / 10%);
-}
-
-.nav-closed button.nav-toggle {
-  right: 5px;
 }
 
 .sr {
@@ -1242,28 +1214,13 @@ input[type="datetime-local"] {
 }
 
 @media (max-width: 900px) {
-  .body,
-  .body.nav-closed {
+  .body {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .sidebar,
-  .nav-closed .sidebar {
-    border-right: 0;
-    border-bottom: 1px solid var(--line);
-    padding: 12px 16px;
-    min-height: 50px;
-  }
-
-  button.nav-toggle,
-  .nav-closed button.nav-toggle {
-    top: 12px;
-    right: 16px;
-    transform: rotate(90deg);
-  }
-
-  .nav-filter {
-    width: calc(100% - 40px);
+  /* No room beside the page: the models are a tap away, on Home. */
+  .sidebar {
+    display: none;
   }
 
   .topbar,

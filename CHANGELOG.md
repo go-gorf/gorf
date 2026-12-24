@@ -6,6 +6,9 @@ Notable changes to gorf. The format follows
 
 ## Unreleased
 
+- Changed: the admin's list of models is always shown beside the page;
+  the button that folded it away is gone. On a narrow screen the list is
+  left out and the models are reached from the first page.
 - Fixed: the admin greeted a signed-in user by their number ("Welcome,
   1"). It now shows their email. A user type of your own can say what to
   show with a `Username() string` method (`gorf.Named`); without one it

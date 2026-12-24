@@ -13,7 +13,6 @@ interface Props {
   onSessionEnded: () => void;
 }
 
-const navKey = "gorf-admin-nav";
 
 // The frame around every page, laid out as Django's admin is: a bar
 // across the top with the site's name and who is signed in, the way back
@@ -22,7 +21,6 @@ export function Shell({ site, onSignOut, onSessionEnded }: Props) {
   const route = useRoute();
   const [message, setMessage] = useState("");
   const [filter, setFilter] = useState("");
-  const [open, setOpen] = useState(() => localStorage.getItem(navKey) !== "closed");
   const model = site.models.find((m) => m.slug === route.slug);
 
   const say = useCallback((message: string) => {
@@ -42,11 +40,6 @@ export function Shell({ site, onSignOut, onSessionEnded }: Props) {
           : `Change ${name}`;
     document.title = `${page} | ${site.title}`;
   }, [model, route.id, site.title]);
-
-  const toggle = () => {
-    localStorage.setItem(navKey, open ? "closed" : "open");
-    setOpen(!open);
-  };
 
   const wanted = filter.trim().toLowerCase();
   const shown = site.models.filter((m) => m.name.toLowerCase().includes(wanted));
@@ -87,19 +80,8 @@ export function Shell({ site, onSignOut, onSessionEnded }: Props) {
         )}
       </nav>
 
-      <div className={open ? "body" : "body nav-closed"}>
+      <div className="body">
         <aside className="sidebar" aria-label="Models">
-          <button
-            className="nav-toggle"
-            onClick={toggle}
-            aria-expanded={open}
-            title={open ? "Hide the list of models" : "Show the list of models"}
-          >
-            <span aria-hidden="true">{open ? "«" : "»"}</span>
-            <span className="sr">{open ? "Hide the list of models" : "Show the list of models"}</span>
-          </button>
-          {open && (
-            <>
               <input
                 type="search"
                 className="nav-filter"
@@ -124,8 +106,6 @@ export function Shell({ site, onSignOut, onSessionEnded }: Props) {
                   <div className="module-row muted">{site.models.length === 0 ? "None registered" : "No model matches"}</div>
                 )}
               </div>
-            </>
-          )}
         </aside>
 
         <main className="page">

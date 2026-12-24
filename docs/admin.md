@@ -27,8 +27,9 @@ The pages are at `/admin`.
 
 - **Across the top** are the site's title, who is signed in and Log out;
   under it, the way back: Home › Todo › 3.
-- **Down the left** are the models, each with a quick Add, a box to
-  filter them by name, and a button that folds the list away.
+- **Down the left** are the models, each with a quick Add, and a box
+  to filter them by name. On a narrow screen the list gives way to the
+  page, and the models are on the first page.
 - **The first page**, Site administration, lists every model with how
   many objects it has.
 - **A list** ("Select todo to change") can be searched, sorted by a click

@@ -35,13 +35,19 @@ test("a token the server no longer takes leads back to signing in", async ({ pag
   await expect(page.getByRole("heading", { name: "Site administration" })).toBeVisible();
 });
 
-test("the theme is remembered and the list of models folds away", async ({ page }) => {
+test("the models are always listed beside the page, and filtered by name", async ({ page }) => {
+  await signIn(page);
+  const models = page.getByRole("complementary", { name: "Models" });
+  await expect(models.getByRole("link", { name: "Todo", exact: true })).toBeVisible();
+  await models.getByLabel("Filter the models").fill("gro");
+  await expect(models.getByRole("link", { name: "Group", exact: true })).toBeVisible();
+  await expect(models.getByRole("link", { name: "Todo", exact: true })).toHaveCount(0);
+});
+
+test("the theme is remembered", async ({ page }) => {
   await signIn(page);
   await page.getByRole("group", { name: "Colours" }).getByRole("button", { name: "Dark" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-
-  await page.locator(".nav-toggle").click();
-  await expect(page.locator(".body.nav-closed")).toBeVisible();
 });
