@@ -2,16 +2,17 @@
 // list, search, create, edit and delete its objects, in the manner of
 // Django's admin.
 //
-//	site := admin.New(admin.Options{})
+//	site := admin.New(admin.Options{Login: users.Login})
 //	admin.Register(site, todoRepo)
 //	project, err := gorf.New(settings, todos.New(db), site)
 //
-// The pages are at /admin. They are one HTML file kept inside the program,
-// which talks to a JSON API at /admin/api that only staff may use.
+// The pages are at /admin. They are a React app, built into dist and kept
+// inside the program, which talks to a JSON API at /admin/api that only
+// staff may use.
 package admin
 
 import (
-	_ "embed"
+	"context"
 	"fmt"
 	"net/http"
 	"reflect"
@@ -22,8 +23,10 @@ import (
 	"github.com/go-gorf/gorf"
 )
 
-//go:embed index.html
-var page []byte
+// Login checks a username and password and returns the access token the
+// pages then send with each request. It returns gorf.ErrNotFound, or a
+// gorf.Unauthorized, when the two do not match.
+type Login func(ctx context.Context, username, password string) (token string, err error)
 
 // Options say how an admin site is served.
 type Options struct {
@@ -34,12 +37,17 @@ type Options struct {
 	// Permissions must all allow a request to the site's API. Unless
 	// set, only staff are allowed: see IsStaff.
 	Permissions []gorf.Permission
+	// Login signs staff in with a username and password. Without one the
+	// sign-in page asks for an access token instead, for projects whose
+	// tokens come from somewhere else.
+	Login Login
 }
 
 // Site is the admin app. Make one with New and add models with Register.
 type Site struct {
-	options Options
-	models  []model
+	options  Options
+	models   []model
+	attempts *attempts
 }
 
 // model is one registered model: how it is described to the pages and how
@@ -64,10 +72,11 @@ func New(options Options) *Site {
 	if options.Path == "" {
 		options.Path = "/admin"
 	}
+	options.Path = "/" + strings.Trim(options.Path, "/")
 	if options.Permissions == nil {
 		options.Permissions = []gorf.Permission{IsStaff}
 	}
-	return &Site{options: options}
+	return &Site{options: options, attempts: newAttempts()}
 }
 
 // Staff is a user who may say whether they are allowed into the admin.
@@ -204,19 +213,29 @@ func (s *Site) Name() string { return "admin" }
 // Setup implements gorf.App.
 func (s *Site) Setup(*gorf.Project) error { return nil }
 
-// Routes implements gorf.App. The page itself holds no data and is open;
-// everything it shows comes from the API, which the permissions guard.
-// The API is left out of the project's OpenAPI document.
+// Routes implements gorf.App. The pages hold no data and are open, as is
+// what the sign-in page needs to draw itself; everything else comes from
+// the API, which the permissions guard. None of it is in the project's
+// OpenAPI document.
 func (s *Site) Routes(r *gorf.Router) {
 	site := r.Undocumented().Group(s.options.Path)
-	site.GET("", func(c *gin.Context) {
-		c.Header("Cache-Control", "no-cache")
-		c.Data(http.StatusOK, "text/html; charset=utf-8", page)
-	})
+	s.pages(site)
 
 	api := site.Group("/api")
+	api.GET("/config", func(c *gin.Context) {
+		c.JSON(http.StatusOK, gin.H{"title": s.options.Title, "password_login": s.options.Login != nil})
+	})
+	if s.options.Login != nil {
+		api.POST("/login", s.login)
+	}
 	api.GET("", gorf.Require(gorf.ActionList, s.options.Permissions...), func(c *gin.Context) {
-		c.JSON(http.StatusOK, gin.H{"title": s.options.Title, "models": s.models})
+		// With permissions of its own a site may let in someone who is
+		// not signed in.
+		name := ""
+		if user, ok := gorf.CurrentUser(c); ok {
+			name = user.ID()
+		}
+		c.JSON(http.StatusOK, gin.H{"title": s.options.Title, "user": name, "models": s.models})
 	})
 	for _, m := range s.models {
 		m.mount(api, s.options.Permissions)

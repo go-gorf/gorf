@@ -1,11 +1,14 @@
 package admin_test
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -106,19 +109,120 @@ func TestOnlyStaffReachTheAPI(t *testing.T) {
 	}
 }
 
-func TestThePageIsServedAndHoldsNoData(t *testing.T) {
-	p, repo := newSite(t, admin.Options{})
+func get(p *gorf.Project, path string) *httptest.ResponseRecorder {
+	w := httptest.NewRecorder()
+	p.ServeHTTP(w, httptest.NewRequest("GET", path, nil))
+	return w
+}
+
+var assetPath = regexp.MustCompile(`(?:src|href)="\./(assets/[^"]+)"`)
+
+func TestThePagesAreServedFromTheProgram(t *testing.T) {
+	p, repo := newSite(t, admin.Options{Path: "/back/office/"})
 	if err := repo.Create(t.Context(), &BlogPost{Title: "A secret draft"}); err != nil {
 		t.Fatal(err)
 	}
-	req := httptest.NewRequest("GET", "/admin", nil)
-	w := httptest.NewRecorder()
-	p.ServeHTTP(w, req)
-	if w.Code != http.StatusOK || !strings.HasPrefix(w.Header().Get("Content-Type"), "text/html") {
-		t.Fatalf("got %d %s", w.Code, w.Header().Get("Content-Type"))
+	page := get(p, "/back/office")
+	if page.Code != http.StatusOK || !strings.HasPrefix(page.Header().Get("Content-Type"), "text/html") {
+		t.Fatalf("got %d %s", page.Code, page.Header().Get("Content-Type"))
 	}
-	if strings.Contains(w.Body.String(), "A secret draft") {
-		t.Fatal("the open page holds data")
+	body := page.Body.String()
+	if !strings.Contains(body, `<base href="/back/office/">`) {
+		t.Errorf("the page is not told where the site is:\n%s", body)
+	}
+	if strings.Contains(body, "A secret draft") {
+		t.Error("the open page holds data")
+	}
+
+	// Every script and style the page asks for has to be in the program.
+	assets := assetPath.FindAllStringSubmatch(body, -1)
+	if len(assets) < 2 {
+		t.Fatalf("the page asks for %d files; a script and a style were expected:\n%s", len(assets), body)
+	}
+	for _, match := range assets {
+		file := get(p, "/back/office/"+match[1])
+		if file.Code != http.StatusOK || file.Body.Len() == 0 {
+			t.Errorf("%s: got %d", match[1], file.Code)
+		}
+		if !strings.Contains(file.Header().Get("Cache-Control"), "immutable") {
+			t.Errorf("%s may not be kept by browsers: %q", match[1], file.Header().Get("Cache-Control"))
+		}
+	}
+	if missing := get(p, "/back/office/assets/nothing.js"); missing.Code != http.StatusNotFound {
+		t.Errorf("a file that is not there: got %d", missing.Code)
+	}
+	if up := get(p, "/back/office/assets/../../admin.go"); up.Code == http.StatusOK {
+		t.Error("a path out of the assets was served")
+	}
+}
+
+func TestTheSignInPageIsToldHowToSignIn(t *testing.T) {
+	p, _ := newSite(t, admin.Options{Title: "Back office"})
+	_, config := do(t, p, "", "GET", "/admin/api/config", "")
+	if config["title"] != "Back office" || config["password_login"] != false {
+		t.Fatalf("without a login: %v", config)
+	}
+	if status, _ := do(t, p, "", "POST", "/admin/api/login", `{"username":"a","password":"b"}`); status != http.StatusNotFound {
+		t.Fatalf("a login route without a login: got %d", status)
+	}
+}
+
+func TestLogin(t *testing.T) {
+	down := false
+	login := func(_ context.Context, username, password string) (string, error) {
+		switch {
+		case down:
+			return "", errors.New("dial tcp 10.0.0.1: connection refused")
+		case username == "tom" && password == "right":
+			return "a-token", nil
+		case username == "tom":
+			return "", gorf.Unauthorized("the password for tom is wrong")
+		}
+		return "", gorf.ErrNotFound
+	}
+	p, _ := newSite(t, admin.Options{Login: login})
+
+	if _, config := do(t, p, "", "GET", "/admin/api/config", ""); config["password_login"] != true {
+		t.Fatalf("with a login: %v", config)
+	}
+	status, reply := do(t, p, "", "POST", "/admin/api/login", `{"username":"tom","password":"right"}`)
+	if status != http.StatusOK || reply["token"] != "a-token" {
+		t.Fatalf("a right password: got %d %v", status, reply)
+	}
+	if status, _ := do(t, p, "", "POST", "/admin/api/login", `{"username":"tom"}`); status != http.StatusBadRequest {
+		t.Fatalf("no password: got %d", status)
+	}
+
+	// A wrong password and an unknown name are answered alike.
+	_, wrong := do(t, p, "", "POST", "/admin/api/login", `{"username":"tom","password":"wrong"}`)
+	status, unknown := do(t, p, "", "POST", "/admin/api/login", `{"username":"nobody","password":"x"}`)
+	if status != http.StatusUnauthorized || wrong["message"] != unknown["message"] {
+		t.Fatalf("got %v and %v", wrong, unknown)
+	}
+
+	down = true
+	status, reply = do(t, p, "", "POST", "/admin/api/login", `{"username":"tom","password":"right"}`)
+	if status != http.StatusInternalServerError || strings.Contains(fmt.Sprint(reply), "10.0.0.1") {
+		t.Fatalf("a login that broke: got %d %v", status, reply)
+	}
+}
+
+func TestRepeatedFailuresHaveToWait(t *testing.T) {
+	login := func(_ context.Context, _, password string) (string, error) {
+		if password == "right" {
+			return "a-token", nil
+		}
+		return "", gorf.ErrNotFound
+	}
+	p, _ := newSite(t, admin.Options{Login: login})
+	for i := range 5 {
+		if status, _ := do(t, p, "", "POST", "/admin/api/login", `{"username":"tom","password":"guess"}`); status != http.StatusUnauthorized {
+			t.Fatalf("guess %d: got %d", i+1, status)
+		}
+	}
+	// Even the right password now has to wait, or guessing would go on.
+	if status, _ := do(t, p, "", "POST", "/admin/api/login", `{"username":"tom","password":"right"}`); status != http.StatusTooManyRequests {
+		t.Fatalf("after five wrong guesses: got %d", status)
 	}
 }
 
