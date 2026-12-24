@@ -6,6 +6,7 @@
 </p>
 
 [![CI](https://github.com/go-gorf/gorf/actions/workflows/ci.yml/badge.svg)](https://github.com/go-gorf/gorf/actions/workflows/ci.yml)
+[![Coverage](https://img.shields.io/endpoint?url=https%3A%2F%2Fgo-gorf.github.io%2Fgorf%2Fcoverage.json)](https://github.com/go-gorf/gorf/actions/workflows/docs.yml)
 [![Go Reference](https://pkg.go.dev/badge/github.com/go-gorf/gorf.svg)](https://pkg.go.dev/github.com/go-gorf/gorf)
 [![Docs](https://img.shields.io/badge/docs-go--gorf.github.io-0f766e)](https://go-gorf.github.io/gorf/)
 

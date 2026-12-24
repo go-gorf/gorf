@@ -1,7 +1,8 @@
 name: Docs
 
-# Publishes the guide to GitHub Pages. The repository's Pages source has to
-# be "GitHub Actions" (Settings, Pages).
+# Publishes the guide to GitHub Pages, and beside it how much of the code
+# the tests cover, which the badge in the README reads. The repository's
+# Pages source has to be "GitHub Actions" (Settings, Pages).
 on:
   push:
     branches: [main]
@@ -9,6 +10,8 @@ on:
       - docs/**
       - mkdocs.yml
       - examples/**
+      - "**.go"
+      - go.mod
       - CONTRIBUTING.md
       - .github/workflows/docs.yml
   workflow_dispatch:
@@ -32,6 +35,16 @@ jobs:
           python-version: 3.x
       - run: pip install -r docs/requirements.txt
       - run: zensical build --strict
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+      - name: Measure what the tests cover
+        run: |
+          go test -coverprofile=coverage.out ./...
+          percent=$(go tool cover -func=coverage.out | awk '/^total:/ {sub("%", "", $3); print $3}')
+          colour=$(awk -v p="$percent" 'BEGIN { print (p >= 90) ? "brightgreen" : (p >= 80) ? "green" : (p >= 70) ? "yellow" : "orange" }')
+          printf '{"schemaVersion":1,"label":"coverage","message":"%s%%","color":"%s"}\n' "$percent" "$colour" > site/coverage.json
+          cat site/coverage.json
       - uses: actions/upload-pages-artifact@v5
         with:
           path: site
