@@ -207,15 +207,20 @@ func (a *App) userOf(ctx context.Context, claims jwt.MapClaims) (gorf.User, erro
 }
 
 func (a *App) byEmail(ctx context.Context, email string) (*User, error) {
-	var user User
-	err := a.db.WithContext(ctx).Where(&User{Email: normalize(email)}).Take(&user).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) || normalize(email) == "" {
+	email = normalize(email)
+	if email == "" {
 		return nil, gorf.ErrNotFound
 	}
-	if err != nil {
+	// Find, not Take: an unknown email is an ordinary answer here, and
+	// Take would have GORM log it as an error.
+	var found []User
+	if err := a.db.WithContext(ctx).Where(&User{Email: email}).Limit(1).Find(&found).Error; err != nil {
 		return nil, err
 	}
-	return &user, nil
+	if len(found) == 0 {
+		return nil, gorf.ErrNotFound
+	}
+	return &found[0], nil
 }
 
 func normalize(email string) string { return strings.ToLower(strings.TrimSpace(email)) }

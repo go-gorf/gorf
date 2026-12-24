@@ -1,0 +1,150 @@
+package local
+
+import (
+	"bufio"
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"strings"
+
+	"golang.org/x/term"
+)
+
+// Manage runs one of the users app's commands, if args name one, and
+// reports whether they did. A project calls it at the start of main, with
+// its own arguments, so that its users can be managed from a terminal as
+// Django's are with manage.py:
+//
+//	if done, err := users.Manage(ctx, os.Args[1:], os.Stdin, os.Stdout); done {
+//		if err != nil {
+//			log.Fatal(err)
+//		}
+//		return
+//	}
+//
+// The commands:
+//
+//	createuser <email> [--staff] [--name <name>]
+//	changepassword <email>
+//
+// A password is never an argument, where the shell would keep it. At a
+// terminal it is asked for twice without being shown; otherwise one line
+// is read from in, so a script can pipe it.
+func (a *App) Manage(ctx context.Context, args []string, in io.Reader, out io.Writer) (handled bool, err error) {
+	if len(args) == 0 {
+		return false, nil
+	}
+	switch args[0] {
+	case "createuser":
+		return true, a.createUserCommand(ctx, args[1:], in, out)
+	case "changepassword":
+		return true, a.changePasswordCommand(ctx, args[1:], in, out)
+	}
+	return false, nil
+}
+
+func (a *App) createUserCommand(ctx context.Context, args []string, in io.Reader, out io.Writer) error {
+	flags := flag.NewFlagSet("createuser", flag.ContinueOnError)
+	flags.SetOutput(io.Discard)
+	staff := flags.Bool("staff", false, "may use the admin")
+	name := flags.String("name", "", "the user's name")
+	email, err := emailAndFlags(flags, args)
+	if err != nil {
+		return fmt.Errorf("usage: createuser <email> [--staff] [--name <name>]: %w", err)
+	}
+	// Said before a password is asked for, not after it was typed twice.
+	if _, err := a.byEmail(ctx, email); err == nil {
+		return fmt.Errorf("there is already a user %s", normalize(email))
+	}
+	password, err := readPassword(in, out)
+	if err != nil {
+		return err
+	}
+	user, err := a.CreateUser(ctx, email, password, *staff)
+	if err != nil {
+		return err
+	}
+	if *name != "" {
+		user.Name = *name
+		if err := a.Repo.Update(ctx, user.ID(), user); err != nil {
+			return err
+		}
+	}
+	kind := "user"
+	if *staff {
+		kind = "staff user"
+	}
+	fmt.Fprintf(out, "Created the %s %s.\n", kind, user.Email)
+	return nil
+}
+
+func (a *App) changePasswordCommand(ctx context.Context, args []string, in io.Reader, out io.Writer) error {
+	flags := flag.NewFlagSet("changepassword", flag.ContinueOnError)
+	flags.SetOutput(io.Discard)
+	email, err := emailAndFlags(flags, args)
+	if err != nil {
+		return fmt.Errorf("usage: changepassword <email>: %w", err)
+	}
+	if _, err := a.byEmail(ctx, email); err != nil {
+		return fmt.Errorf("there is no user %s", normalize(email))
+	}
+	password, err := readPassword(in, out)
+	if err != nil {
+		return err
+	}
+	if err := a.SetPassword(ctx, email, password); err != nil {
+		return err
+	}
+	fmt.Fprintf(out, "Changed the password of %s.\n", normalize(email))
+	return nil
+}
+
+// emailAndFlags reads a command's arguments: one email, with the flags
+// before or after it.
+func emailAndFlags(flags *flag.FlagSet, args []string) (string, error) {
+	if err := flags.Parse(args); err != nil {
+		return "", err
+	}
+	rest := flags.Args()
+	if len(rest) == 0 {
+		return "", errors.New("an email is needed")
+	}
+	if err := flags.Parse(rest[1:]); err != nil {
+		return "", err
+	}
+	if flags.NArg() > 0 {
+		return "", fmt.Errorf("%q is one argument too many", flags.Arg(0))
+	}
+	return rest[0], nil
+}
+
+// readPassword asks for a password. At a terminal it is typed twice and
+// not shown; from anything else, such as a pipe, one line is read.
+func readPassword(in io.Reader, out io.Writer) (string, error) {
+	if file, ok := in.(*os.File); ok && term.IsTerminal(int(file.Fd())) {
+		fmt.Fprint(out, "Password: ")
+		first, err := term.ReadPassword(int(file.Fd()))
+		fmt.Fprintln(out)
+		if err != nil {
+			return "", err
+		}
+		fmt.Fprint(out, "Password again: ")
+		second, err := term.ReadPassword(int(file.Fd()))
+		fmt.Fprintln(out)
+		if err != nil {
+			return "", err
+		}
+		if string(first) != string(second) {
+			return "", errors.New("the two passwords are not the same")
+		}
+		return string(first), nil
+	}
+	line, err := bufio.NewReader(in).ReadString('\n')
+	if err != nil && (err != io.EOF || line == "") {
+		return "", errors.New("no password was given: type it at a terminal, or pipe one line in")
+	}
+	return strings.TrimRight(line, "\r\n"), nil
+}

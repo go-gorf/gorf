@@ -13,6 +13,7 @@ require (
 	github.com/golang-jwt/jwt/v5 v5.4.0
 	github.com/spf13/cobra v1.10.2
 	golang.org/x/crypto v0.61.0
+	golang.org/x/term v0.49.0
 	gorm.io/gorm v1.31.2
 )
 

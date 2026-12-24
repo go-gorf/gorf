@@ -64,6 +64,9 @@ err = users.SetPassword(ctx, "maria@example.com", newPassword)
 password, err := users.EnsureAdmin(ctx, "admin@example.com") // only if there are no users yet
 ```
 
+From a terminal, `gorf createuser <email> [--staff]` and
+`gorf changepassword <email>` do the same; see [the gorf command](cli.md#gorf-createuser).
+
 - Passwords are hashed with bcrypt and never leave the server; they are 8
   to 72 bytes long.
 - A wrong password and an unknown email are answered alike and take as

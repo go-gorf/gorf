@@ -37,6 +37,42 @@ admin.Register(site, ordersApp.Repo)
 project, err := gorf.New(settings, users, notesApp, ordersApp, site)
 ```
 
+## gorf createuser
+
+```bash
+gorf createuser maria@example.com
+gorf createuser admin@example.com --staff --name "Site admin"
+```
+
+Adds a user to the project in the current directory. The password is
+asked for twice and not shown. With `--staff` the user may use the
+[admin](admin.md).
+
+## gorf changepassword
+
+```bash
+gorf changepassword maria@example.com
+```
+
+Gives a user a new password, for one who has forgotten theirs or was
+added in the admin, which sets none.
+
+Neither takes the password as an argument, where the shell's history
+would keep it. A script pipes it in as one line:
+
+```bash
+printf '%s\n' "$PASSWORD" | gorf createuser ci@example.com
+```
+
+Both run the project itself (`go run . createuser ...`), since only the
+project knows its database; the [users app](auth.md#local-users) does the
+work, through the `users.Manage` call in `main.go`. On a server, where
+there is no Go, the project's own program takes the same commands:
+
+```bash
+./shop createuser maria@example.com
+```
+
 ## gorf run
 
 ```bash

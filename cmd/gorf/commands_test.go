@@ -39,7 +39,7 @@ func TestInitAndApp(t *testing.T) {
 		t.Fatal(err, out)
 	}
 	if !strings.Contains(out, "orders.New(db)") {
-		t.Errorf("app does not say what to add to main.go:\n%s", out)
+		t.Errorf("app does not say what to add to project.go:\n%s", out)
 	}
 
 	if _, err := run(t, dir, "init", "shop", "--no-tidy"); err == nil {
@@ -47,5 +47,22 @@ func TestInitAndApp(t *testing.T) {
 	}
 	if _, err := run(t, dir, "init"); err == nil {
 		t.Error("init without a name was accepted")
+	}
+}
+
+func TestUserCommandsAreOffered(t *testing.T) {
+	out, err := run(t, t.TempDir(), "--help")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"createuser", "changepassword"} {
+		if !strings.Contains(out, name) {
+			t.Errorf("the help does not list %s:\n%s", name, out)
+		}
+	}
+	// Asking a command for help must not run the project.
+	out, err = run(t, t.TempDir(), "createuser", "--help")
+	if err != nil || !strings.Contains(out, "--staff") {
+		t.Errorf("got %v:\n%s", err, out)
 	}
 }

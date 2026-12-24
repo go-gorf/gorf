@@ -11,6 +11,9 @@ go run .
 - http://localhost:8080/admin is the admin. The first run makes a staff
   user, `admin@example.com`, and prints its password once.
 
+Add a user with `gorf createuser <email>` (`--staff` for the admin), and
+change a password with `gorf changepassword <email>`.
+
 Add an app with `gorf app <name>`, then list it in `newProject` in
 `project.go` and register its models with the admin there.
 

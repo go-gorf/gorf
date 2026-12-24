@@ -18,7 +18,7 @@ func newRoot() *cobra.Command {
 		SilenceUsage:  true,
 		SilenceErrors: true,
 	}
-	root.AddCommand(newInit(), newApp(), newRun())
+	root.AddCommand(newInit(), newApp(), newRun(), newCreateUser(), newChangePassword())
 	return root
 }
 
@@ -77,7 +77,7 @@ Run it from the project's apps directory.`,
 				return err
 			}
 			fmt.Fprintf(cmd.OutOrStdout(),
-				"Wrote the app %s.\nImport it in main.go and add %s.New(db) to the apps in newProject.\n", root, args[0])
+				"Wrote the app %s.\nIn project.go, import it, make it with %s.New(db), add it to the apps in newProject and register its Repo with the admin.\n", root, args[0])
 			return nil
 		},
 	}
@@ -92,6 +92,47 @@ func newRun() *cobra.Command {
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return goCommand(cmd, ".", append([]string{"run", "."}, args...)...)
 		},
+	}
+}
+
+// A project's users are in its own database, which only the project
+// knows how to open. So these two hand over to the project itself, as
+// `go run . createuser ...`, and the project's users app does the work.
+
+func newCreateUser() *cobra.Command {
+	return &cobra.Command{
+		Use:   "createuser <email> [--staff] [--name <name>]",
+		Short: "Add a user to the project in the current directory",
+		Long: `Add a user to the project in the current directory. The password is
+asked for and not shown; a script can pipe it in as one line. With
+--staff the user may use the admin.`,
+		Example: `  gorf createuser maria@example.com
+  gorf createuser admin@example.com --staff --name "Site admin"`,
+		DisableFlagParsing: true,
+		RunE:               projectCommand("createuser"),
+	}
+}
+
+func newChangePassword() *cobra.Command {
+	return &cobra.Command{
+		Use:                "changepassword <email>",
+		Short:              "Give a user of the project in the current directory a new password",
+		Example:            `  gorf changepassword maria@example.com`,
+		DisableFlagParsing: true,
+		RunE:               projectCommand("changepassword"),
+	}
+}
+
+// projectCommand runs one of the project's own commands with the
+// arguments as they were given.
+func projectCommand(name string) func(*cobra.Command, []string) error {
+	return func(cmd *cobra.Command, args []string) error {
+		for _, arg := range args {
+			if arg == "-h" || arg == "--help" {
+				return cmd.Help()
+			}
+		}
+		return goCommand(cmd, ".", append([]string{"run", ".", name}, args...)...)
 	}
 }
 
