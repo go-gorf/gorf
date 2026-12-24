@@ -6,6 +6,8 @@ Notable changes to gorf. The format follows
 
 ## Unreleased
 
+## 0.3.0
+
 - Changed: the `gorf` command uses Django's names. `gorf init`, `gorf app`
   and `gorf run` are now `gorf startproject`, `gorf startapp` and
   `gorf runserver`.
