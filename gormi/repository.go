@@ -103,12 +103,13 @@ func (r *Repository[T]) byID(id string) (clause.Expression, error) {
 }
 
 // List implements gorf.Repository.
-func (r *Repository[T]) List(ctx context.Context, q gorf.Query) ([]T, int64, error) {
+func (r *Repository[T]) List(ctx context.Context, q gorf.Query) (gorf.Listing[T], error) {
+	var none gorf.Listing[T]
 	tx := r.db.WithContext(ctx).Model(new(T))
 	for _, f := range q.Filters {
 		col, err := r.column(f.Field)
 		if err != nil {
-			return nil, 0, err
+			return none, err
 		}
 		tx = tx.Where(clause.Eq{Column: col, Value: f.Value})
 	}
@@ -118,7 +119,7 @@ func (r *Repository[T]) List(ctx context.Context, q gorf.Query) ([]T, int64, err
 		for _, field := range q.SearchFields {
 			col, err := r.column(field)
 			if err != nil {
-				return nil, 0, err
+				return none, err
 			}
 			found = append(found, clause.Expr{SQL: "? LIKE ? ESCAPE '\\'", Vars: []any{col, pattern}})
 		}
@@ -128,7 +129,7 @@ func (r *Repository[T]) List(ctx context.Context, q gorf.Query) ([]T, int64, err
 
 	var total int64
 	if err := tx.Count(&total).Error; err != nil {
-		return nil, 0, err
+		return none, err
 	}
 
 	order := q.Order
@@ -138,7 +139,7 @@ func (r *Repository[T]) List(ctx context.Context, q gorf.Query) ([]T, int64, err
 	for _, o := range order {
 		col, err := r.column(o.Field)
 		if err != nil {
-			return nil, 0, err
+			return none, err
 		}
 		tx = tx.Order(clause.OrderByColumn{Column: col, Desc: o.Desc})
 	}
@@ -147,9 +148,9 @@ func (r *Repository[T]) List(ctx context.Context, q gorf.Query) ([]T, int64, err
 	}
 	var items []T
 	if err := tx.Offset(q.Offset).Find(&items).Error; err != nil {
-		return nil, 0, err
+		return none, err
 	}
-	return items, total, nil
+	return gorf.Listing[T]{Items: items, Total: total}, nil
 }
 
 // likeEscaper makes the characters LIKE gives a meaning to plain text.

@@ -39,7 +39,8 @@ export interface Config {
 }
 
 export interface Page {
-  count: number;
+  /** Left out by a store that pages by cursor and does not count. */
+  count?: number;
   next: string | null;
   previous: string | null;
   results: Row[];

@@ -13,6 +13,7 @@ nav:
   - Guide:
       - Projects and apps: apps.md
       - ViewSets: viewsets.md
+      - Choosing a store: stores.md
       - Authentication and permissions: auth.md
       - The browsable API: browse.md
       - The admin: admin.md

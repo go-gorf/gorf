@@ -67,8 +67,9 @@ have, `go get github.com/go-gorf/gorf`.
 | --- | --- |
 | `gorf` | Projects, apps, `ViewSet[T]`, permissions by name, errors, the OpenAPI document |
 | `gorf/gormi` | Stores models with [GORM](https://gorm.io), in any database it has a driver for |
+| `gorf/dynamo` | Stores models in Amazon DynamoDB |
 | `gorf/auth` | Signs requests in by their JWT, with a shared secret or published keys (JWKS) |
-| `gorf/auth/local` | Users, groups and permissions kept in the project's database, with a login |
+| `gorf/auth/local` | Users, groups and permissions kept in the project's own store, with a login |
 | `gorf/auth/oidc` | Sign-in with any OpenID Connect provider |
 | `gorf/auth/cognito` | A login app and JWT settings for Amazon Cognito |
 | `gorf/admin` | An admin site: pages to manage every model you register |
@@ -84,8 +85,9 @@ have, `go get github.com/go-gorf/gorf`.
 
 A request goes through the Gin engine and the authenticators to the routes
 your apps registered. A `ViewSet` checks permissions, reads and validates
-the body, and asks a `Repository` for the data; `gormi` is the repository
-for GORM, and any other store can be put behind the same interface.
+the body, and asks a `Repository` for the data: `gormi` is the repository
+for GORM, `dynamo` the one for DynamoDB, and any other store can be put
+behind the same interface.
 
 The images, one for light pages and one for dark, are exported from [docs/architecture.drawio](docs/architecture.drawio);
 edit that file in [Draw.io](https://www.drawio.com), run `just diagram`, and

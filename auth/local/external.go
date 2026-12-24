@@ -52,14 +52,11 @@ func (a *App) external(ctx context.Context, claims jwt.MapClaims, options Extern
 	// out the same subject.
 	key := issuer + "|" + subject
 
-	var found []User
-	if err := a.db.WithContext(ctx).Where("subject = ?", key).Limit(1).Find(&found).Error; err != nil {
+	user, err := one(ctx, a.Repo, "Subject", key)
+	if err != nil && !errors.Is(err, gorf.ErrNotFound) {
 		return nil, err
 	}
-	var user *User
-	if len(found) > 0 {
-		user = &found[0]
-	} else {
+	if user == nil {
 		email, _ := claims[options.EmailClaim].(string)
 		email = normalize(email)
 		// A user here with that email is someone else until proven

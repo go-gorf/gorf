@@ -46,7 +46,7 @@
         <mxCell id="cli" value='gorf CLI&lt;div style="font-size:12px;font-weight:normal;margin-top:3px"&gt;startproject · startapp · runserver&lt;/div&gt;' style="rounded=1;arcSize=18;whiteSpace=wrap;html=1;fillColor=light-dark(#ede9fe,#2a2250);strokeColor=light-dark(#6d28d9,#a78bfa);strokeWidth=1.5;fontColor=light-dark(#1f2328,#e6edf3);fontSize=14;fontStyle=1;spacing=6;" vertex="1" parent="1">
           <mxGeometry x="920" y="340" width="170" height="64" as="geometry" />
         </mxCell>
-        <mxCell id="gormi" value='gormi.Repository[T]&lt;div style="font-size:12px;font-weight:normal;margin-top:3px"&gt;GORM&lt;/div&gt;' style="rounded=1;arcSize=18;whiteSpace=wrap;html=1;fillColor=light-dark(#fce7f3,#40172f);strokeColor=light-dark(#be185d,#f472b6);strokeWidth=1.5;fontColor=light-dark(#1f2328,#e6edf3);fontSize=14;fontStyle=1;spacing=6;" vertex="1" parent="1">
+        <mxCell id="gormi" value='gormi or dynamo&lt;div style="font-size:12px;font-weight:normal;margin-top:3px"&gt;GORM or DynamoDB&lt;/div&gt;' style="rounded=1;arcSize=18;whiteSpace=wrap;html=1;fillColor=light-dark(#fce7f3,#40172f);strokeColor=light-dark(#be185d,#f472b6);strokeWidth=1.5;fontColor=light-dark(#1f2328,#e6edf3);fontSize=14;fontStyle=1;spacing=6;" vertex="1" parent="1">
           <mxGeometry x="70" y="720" width="330" height="60" as="geometry" />
         </mxCell>
         <mxCell id="db" value="Database" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=12;fillColor=light-dark(#fce7f3,#40172f);strokeColor=light-dark(#be185d,#f472b6);strokeWidth=1.5;fontColor=light-dark(#1f2328,#e6edf3);fontSize=14;fontStyle=1;" vertex="1" parent="1">

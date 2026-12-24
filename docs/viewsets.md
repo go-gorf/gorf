@@ -107,22 +107,11 @@ document.
 
 ## Repositories
 
-A ViewSet keeps its data in a `Repository`:
-
-```go
-type Repository[T any] interface {
-	List(ctx context.Context, query Query) (items []T, total int64, err error)
-	Get(ctx context.Context, id string) (*T, error)
-	Create(ctx context.Context, obj *T) error
-	Update(ctx context.Context, id string, obj *T) error
-	Delete(ctx context.Context, id string) error
-}
-```
-
-`gormi.NewRepository[T](db)` is one for GORM, and so for SQLite, PostgreSQL,
-MySQL and the other databases GORM has drivers for. For another store,
-implement the five methods, returning `gorf.ErrNotFound` when there is no
-object with that id.
+A ViewSet keeps its data in a `gorf.Repository[T]`. `gormi.NewRepository[T](db)`
+is one for GORM, and so for SQLite, PostgreSQL, MySQL and the other
+databases GORM has drivers for; `dynamo.NewRepository[T](client, table)` is
+one for DynamoDB. [Choosing a store](stores.md) compares them and says how
+to write another.
 
 A repository is also the place to change what a resource does. Wrap one to
 scope a list to its owner, or to send an email when something is created:

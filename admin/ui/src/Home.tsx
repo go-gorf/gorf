@@ -13,7 +13,11 @@ export function Home({ site, onSessionEnded }: { site: Site; onSessionEnded: () 
     for (const model of site.models) {
       api
         .list(model.slug, new URLSearchParams({ page_size: "1" }))
-        .then((page) => current && setCounts((c) => ({ ...c, [model.slug]: page.count })))
+        .then((page) => {
+          // A store that does not count leaves the number out.
+          const count = page.count;
+          if (current && count !== undefined) setCounts((c) => ({ ...c, [model.slug]: count }));
+        })
         .catch((err) => {
           if (err instanceof ApiError && err.status === 401) onSessionEnded();
         });

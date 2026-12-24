@@ -2,6 +2,7 @@ package gorf
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"reflect"
@@ -60,7 +61,9 @@ type ViewSet[T any] struct {
 
 // Page is one page of a list.
 type Page[T any] struct {
-	Count    int64   `json:"count"`
+	// Count is how many results there are in all. A store that pages by
+	// cursor does not count, and leaves it out.
+	Count    *int64  `json:"count,omitempty"`
 	Next     *string `json:"next"`
 	Previous *string `json:"previous"`
 	Results  []T     `json:"results"`
@@ -69,6 +72,7 @@ type Page[T any] struct {
 // resource is a ViewSet with its settings checked and its defaults filled in.
 type resource[T any] struct {
 	repo        Repository[T]
+	abilities   Abilities
 	serializer  *Serializer[T]
 	computed    []string
 	permissions []Permission
@@ -127,6 +131,7 @@ func (v *ViewSet[T]) Register(r *Router, path string) {
 			filters:   rs.filters,
 			search:    len(rs.search) > 0,
 			orderable: v.OrderFields,
+			cursor:    !rs.abilities.Numbered,
 		})
 	}
 }
@@ -160,6 +165,14 @@ func (v *ViewSet[T]) compile() (*resource[T], error) {
 	}
 	if rs.maxPageSize < rs.pageSize {
 		rs.maxPageSize = rs.pageSize
+	}
+
+	rs.abilities = AbilitiesOf(v.Repo)
+	if !rs.abilities.Search && len(v.SearchFields) > 0 {
+		return nil, errors.New("SearchFields is set, and the store cannot search")
+	}
+	if !rs.abilities.Order && len(v.OrderFields)+len(v.Ordering) > 0 {
+		return nil, errors.New("OrderFields or Ordering is set, and the store cannot sort")
 	}
 
 	for _, name := range v.FilterFields {
@@ -219,24 +232,32 @@ func (rs *resource[T]) list(c *gin.Context) {
 		Fail(c, err)
 		return
 	}
-	items, total, err := rs.repo.List(c.Request.Context(), query)
+	found, err := rs.repo.List(c.Request.Context(), query)
 	if err != nil {
 		Fail(c, err)
 		return
 	}
-	results := make([]any, len(items))
-	for i := range items {
-		if results[i], err = rs.show(c, &items[i]); err != nil {
+	results := make([]any, len(found.Items))
+	for i := range found.Items {
+		if results[i], err = rs.show(c, &found.Items[i]); err != nil {
 			Fail(c, err)
 			return
 		}
 	}
-	out := Page[any]{Count: total, Results: results}
-	if int64(page*size) < total {
-		out.Next = pageLink(c, page+1)
-	}
-	if page > 1 {
-		out.Previous = pageLink(c, page-1)
+	out := Page[any]{Results: results}
+	switch {
+	case !rs.abilities.Numbered:
+		if found.Next != "" {
+			out.Next = linkWith(c, "cursor", found.Next)
+		}
+	default:
+		out.Count = &found.Total
+		if int64(page*size) < found.Total {
+			out.Next = linkWith(c, "page", strconv.Itoa(page+1))
+		}
+		if page > 1 {
+			out.Previous = linkWith(c, "page", strconv.Itoa(page-1))
+		}
 	}
 	c.JSON(http.StatusOK, out)
 }
@@ -244,7 +265,9 @@ func (rs *resource[T]) list(c *gin.Context) {
 // query reads a list request's page, filters, search and ordering.
 func (rs *resource[T]) query(c *gin.Context) (q Query, page, size int, err error) {
 	page, size = 1, rs.pageSize
-	if raw, ok := c.GetQuery("page"); ok {
+	if !rs.abilities.Numbered {
+		q.After = c.Query("cursor")
+	} else if raw, ok := c.GetQuery("page"); ok {
 		if page, err = strconv.Atoi(raw); err != nil || page < 1 {
 			return q, 0, 0, Invalid(map[string]string{"page": "must be a whole number, 1 or more"})
 		}
@@ -288,11 +311,11 @@ func (rs *resource[T]) query(c *gin.Context) (q Query, page, size int, err error
 	return q, page, size, nil
 }
 
-// pageLink is the request's own address with another page number.
-func pageLink(c *gin.Context, page int) *string {
+// linkWith is the request's own address with one query parameter changed.
+func linkWith(c *gin.Context, name, value string) *string {
 	u := *c.Request.URL
 	values := u.Query()
-	values.Set("page", strconv.Itoa(page))
+	values.Set(name, value)
 	u.RawQuery = values.Encode()
 	link := u.RequestURI()
 	return &link

@@ -58,6 +58,13 @@ The admin works on the models' repositories directly. A
 [serializer](viewsets.md#serializers) belongs to a ViewSet of your API and
 is not applied here: staff see and set every field the model's JSON has.
 
+## Any store
+
+The admin manages whatever repository it is given, and offers what that
+store can do. Over GORM a list is counted, sorted by a click on a column
+and paged by number. Over [DynamoDB](stores.md) it has no count and no
+sortable columns, and pages forward with "Next".
+
 ## Nothing to deploy
 
 The pages are a React app, and its built files are inside the `admin`

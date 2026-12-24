@@ -13,7 +13,8 @@ fields as they were, and asks a `Repository` for the data. A `Serializer`,
 where a ViewSet has one, says which fields are shown and taken and checks
 the object as a whole. Who may do what is asked of the user: the users
 app answers from their groups and permissions, read for each request. `gormi` is the
-repository for GORM. Each ViewSet registered on the project's router is
+repository for GORM and `dynamo` the one for DynamoDB; a store says what it
+can do, and the ViewSet and the admin ask it for no more. Each ViewSet registered on the project's router is
 also described in the OpenAPI document.
 
 Two apps that come with gorf serve pages from inside the program: the

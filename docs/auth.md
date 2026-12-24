@@ -49,6 +49,10 @@ project, err := gorf.New(gorf.Settings{
 }, users)
 ```
 
+`db` is a GORM database. To keep the users in DynamoDB, or in a store of
+your own, give the app two repositories with `local.NewWith`; see
+[choosing a store](stores.md#users-in-either).
+
 | Route | |
 | --- | --- |
 | `POST /auth/login` | Takes `email` and `password`, answers with a `token` |

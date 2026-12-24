@@ -12,6 +12,7 @@ check: fmt-check lint test
 # Run the tests with the race detector.
 test:
     go test -race ./...
+    GORF_USERS_STORE=dynamo go test -race -count=1 ./auth/local
 
 # Run the tests and say how much of the code they cover.
 cover:

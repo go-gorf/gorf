@@ -92,15 +92,16 @@ func TestListCountsBeforePaging(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	items, total, err := repo.List(ctx, gorf.Query{
+	found, err := repo.List(ctx, gorf.Query{
 		Limit: 2, Offset: 1,
 		Filters: []gorf.Filter{{Field: "Pages", Value: 10}},
 		Order:   []gorf.Order{{Field: "Title", Desc: true}},
 	})
+	items, total := found.Items, found.Total
 	if err != nil || total != 3 || len(items) != 2 || items[0].Title != "b" || items[1].Title != "a" {
 		t.Fatalf("got %d of %d: %+v, %v", len(items), total, items, err)
 	}
-	if _, _, err := repo.List(ctx, gorf.Query{Filters: []gorf.Filter{{Field: "Colour", Value: 1}}}); err == nil {
+	if _, err := repo.List(ctx, gorf.Query{Filters: []gorf.Filter{{Field: "Colour", Value: 1}}}); err == nil {
 		t.Fatal("a filter on a field the model does not have was accepted")
 	}
 }
@@ -143,8 +144,8 @@ func TestIDsThatCannotBeKeysAreNotFound(t *testing.T) {
 			t.Errorf("Delete(%q): %v", id, err)
 		}
 	}
-	if _, total, _ := repo.List(ctx, gorf.Query{}); total != 1 {
-		t.Errorf("%d books are left, want the one", total)
+	if found, _ := repo.List(ctx, gorf.Query{}); found.Total != 1 {
+		t.Errorf("%d books are left, want the one", found.Total)
 	}
 }
 
@@ -176,7 +177,7 @@ func TestListRefusesFieldsTheModelLacks(t *testing.T) {
 		"a search": {Search: "go", SearchFields: []string{"Missing"}},
 		"an order": {Order: []gorf.Order{{Field: "Missing"}}},
 	} {
-		if _, _, err := repo.List(ctx, q); err == nil {
+		if _, err := repo.List(ctx, q); err == nil {
 			t.Errorf("%s on a field the model lacks was accepted", name)
 		}
 	}
@@ -191,7 +192,8 @@ func TestSearchTakesItsWordsLiterally(t *testing.T) {
 		}
 	}
 	for search, want := range map[string]int64{"%": 1, "_": 1, "go": 3, "nothing": 0} {
-		_, total, err := repo.List(ctx, gorf.Query{Search: search, SearchFields: []string{"Title"}})
+		found, err := repo.List(ctx, gorf.Query{Search: search, SearchFields: []string{"Title"}})
+		total := found.Total
 		if err != nil || total != want {
 			t.Errorf("searching %q: %d found, %v; want %d", search, total, err, want)
 		}
@@ -202,7 +204,7 @@ func TestAStoreThatFailsSaysSo(t *testing.T) {
 	ctx := context.Background()
 	// The table was never made, so every statement fails.
 	repo := MustRepository[book](open(t))
-	if _, _, err := repo.List(ctx, gorf.Query{}); err == nil {
+	if _, err := repo.List(ctx, gorf.Query{}); err == nil {
 		t.Error("List on a missing table returned no error")
 	}
 	if err := repo.Delete(ctx, "1"); err == nil || errors.Is(err, gorf.ErrNotFound) {

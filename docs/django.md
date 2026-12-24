@@ -36,7 +36,7 @@ The names are Django's on purpose. There are also `gorf createuser`,
 | Django and REST framework | gorf |
 | --- | --- |
 | A model in `models.py` | A Go struct that embeds `gormi.Model` |
-| The ORM | [GORM](https://gorm.io), behind `gorf.Repository[T]` |
+| The ORM | [GORM](https://gorm.io), behind `gorf.Repository[T]`; or [DynamoDB](stores.md) behind the same |
 | A `ModelSerializer` | The struct's own tags: `json` names a field, `binding:"required"` validates it, `gorf:"readonly"` keeps clients from setting it |
 | `Meta.fields`, `exclude`, `read_only_fields`, `write_only` | `Fields`, `Exclude`, `ReadOnly`, `WriteOnly` on a [`gorf.Serializer`](viewsets.md#serializers) |
 | `SerializerMethodField`, `validate()` | The serializer's `Computed` and `Validate` |

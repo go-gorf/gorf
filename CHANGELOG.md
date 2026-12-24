@@ -6,6 +6,20 @@ Notable changes to gorf. The format follows
 
 ## Unreleased
 
+- A project chooses its store: package `dynamo` keeps models in Amazon
+  DynamoDB, beside `gormi` for GORM. It has ids of its own, fields held
+  unique (`gorf:"unique"`), a helper that makes a table for DynamoDB
+  Local, and `dynamo.NewMemory()` for tests.
+- `Repository.List` returns a `gorf.Listing`: the objects, their total, or
+  -1 from a store that does not count, and the cursor of the next page.
+  A store says what it can do with `Abilities`; a ViewSet over one that
+  pages by cursor takes `?cursor=` and leaves `count` out, and one that
+  asks for search or sorting the store lacks stops the program at start.
+  `gorf.Page.Count` is a pointer for that reason.
+- The users app keeps its users in any store: `local.NewWith(local.Stores{...}, tokens)`.
+  `local.New(db, tokens)` is as before.
+- The admin follows the store: no count and no sortable columns where the
+  store has none, and "Next" by cursor.
 - A browsable API, as Django REST framework has: package `browse`. A
   route opened in a browser is a page that shows its reply and has a form
   for each of its other methods; clients still get JSON. The todo example

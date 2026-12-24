@@ -34,7 +34,7 @@ import (
 // User is someone who can sign in.
 type User struct {
 	gormi.Model
-	Email string `json:"email" gorm:"uniqueIndex;not null" binding:"required"`
+	Email string `json:"email" gorm:"uniqueIndex;not null" gorf:"unique" binding:"required"`
 	Name  string `json:"name"`
 	// Staff may use the admin.
 	Staff bool `json:"staff"`
@@ -51,7 +51,7 @@ type User struct {
 	Permissions []string `json:"permissions" gorm:"serializer:json"`
 	// Subject says who the user is at an outside provider, for one who
 	// signs in there and has no password here; see Accept.
-	Subject *string `json:"subject" gorm:"uniqueIndex" gorf:"readonly"`
+	Subject *string `json:"subject" gorm:"uniqueIndex" gorf:"readonly,unique"`
 	// PasswordHash is never sent to clients nor taken from them.
 	PasswordHash string `json:"-"`
 
@@ -74,7 +74,7 @@ func (u *User) HasPerm(perm string) bool {
 // together: a role.
 type Group struct {
 	gormi.Model
-	Name        string   `json:"name" gorm:"uniqueIndex;not null" binding:"required"`
+	Name        string   `json:"name" gorm:"uniqueIndex;not null" gorf:"unique" binding:"required"`
 	Permissions []string `json:"permissions" gorm:"serializer:json"`
 }
 
@@ -100,22 +100,34 @@ func (User) TableName() string { return "gorf_users" }
 type App struct {
 	// Repo stores the users and Groups the groups. Admin registers both
 	// with an admin site.
-	Repo   *gormi.Repository[User]
-	Groups *gormi.Repository[Group]
+	Repo   gorf.Repository[User]
+	Groups gorf.Repository[Group]
 	// TokenLifetime is how long a sign-in lasts; 12 hours unless set.
 	TokenLifetime time.Duration
 	// Path is where the app's routes are served; "/auth" unless set.
 	Path string
 
+	// db is set when the users are kept with GORM, whose tables the app
+	// then makes itself.
 	db     *gorm.DB
 	tokens *auth.JWT
 }
 
-// New returns the app. Its tokens are signed by tokens, which has to come
-// from auth.NewHMAC, and tokens is told to look its users up here.
+// Stores are where the users and the groups are kept. Any two
+// repositories do: a store that holds the fields tagged gorf:"unique" to
+// one object each, as package dynamo does, keeps two users from sharing
+// an email.
+type Stores struct {
+	Users  gorf.Repository[User]
+	Groups gorf.Repository[Group]
+}
+
+// New returns the app, with its users kept in db. Its tokens are signed
+// by tokens, which has to come from auth.NewHMAC, and tokens is told to
+// look its users up here.
 func New(db *gorm.DB, tokens *auth.JWT) (*App, error) {
-	if _, err := tokens.Sign(jwt.MapClaims{}, time.Minute); err != nil {
-		return nil, fmt.Errorf("local: %w", err)
+	if err := signs(tokens); err != nil {
+		return nil, err
 	}
 	repo, err := gormi.NewRepository[User](db)
 	if err != nil {
@@ -125,16 +137,67 @@ func New(db *gorm.DB, tokens *auth.JWT) (*App, error) {
 	if err != nil {
 		return nil, err
 	}
-	app := &App{Repo: repo, Groups: groups, db: db, tokens: tokens}
+	app, err := NewWith(Stores{Users: repo, Groups: groups}, tokens)
+	if err != nil {
+		return nil, err
+	}
+	app.db = db
+	return app, nil
+}
+
+// NewWith is New for users kept somewhere else, such as DynamoDB:
+//
+//	local.NewWith(local.Stores{
+//		Users:  dynamo.MustRepository[local.User](client, "users"),
+//		Groups: dynamo.MustRepository[local.Group](client, "groups"),
+//	}, tokens)
+func NewWith(stores Stores, tokens *auth.JWT) (*App, error) {
+	if stores.Users == nil || stores.Groups == nil {
+		return nil, errors.New("local: Stores needs both Users and Groups")
+	}
+	if err := signs(tokens); err != nil {
+		return nil, err
+	}
+	app := &App{Repo: stores.Users, Groups: stores.Groups, tokens: tokens}
 	tokens.LoadUser = app.userOf
 	return app, nil
+}
+
+// signs checks that the tokens can be signed here, and not only read.
+func signs(tokens *auth.JWT) error {
+	if _, err := tokens.Sign(jwt.MapClaims{}, time.Minute); err != nil {
+		return fmt.Errorf("local: %w", err)
+	}
+	return nil
+}
+
+// one returns the object whose field has that value, or ErrNotFound.
+func one[T any](ctx context.Context, repo gorf.Repository[T], field string, value any) (*T, error) {
+	found, err := repo.List(ctx, gorf.Query{Limit: 1, Filters: []gorf.Filter{{Field: field, Value: value}}})
+	if err != nil {
+		return nil, err
+	}
+	if len(found.Items) == 0 {
+		return nil, gorf.ErrNotFound
+	}
+	return &found.Items[0], nil
+}
+
+// all reads every object of a repository, whichever way it pages.
+func all[T any](ctx context.Context, repo gorf.Repository[T]) ([]T, error) {
+	found, err := repo.List(ctx, gorf.Query{})
+	return found.Items, err
 }
 
 // Name implements gorf.App.
 func (a *App) Name() string { return "users" }
 
-// Setup creates or updates the users' table.
+// Setup creates or updates the users' tables, where they are kept with
+// GORM. Tables elsewhere are made with the project's infrastructure.
 func (a *App) Setup(*gorf.Project) error {
+	if a.db == nil {
+		return nil
+	}
 	return a.db.AutoMigrate(&User{}, &Group{})
 }
 
@@ -262,12 +325,16 @@ func (a *App) grant(ctx context.Context, user *User) error {
 	if len(user.Groups) == 0 {
 		return nil
 	}
-	var groups []Group
-	if err := a.db.WithContext(ctx).Where("name IN ?", user.Groups).Find(&groups).Error; err != nil {
+	// Groups are few: reading them all asks nothing special of the store.
+	groups, err := all(ctx, a.Groups)
+	if err != nil {
 		return err
 	}
 	user.granted = map[string]bool{}
 	for _, group := range groups {
+		if !slices.Contains(user.Groups, group.Name) {
+			continue
+		}
 		for _, perm := range group.Permissions {
 			user.granted[perm] = true
 		}
@@ -280,16 +347,7 @@ func (a *App) byEmail(ctx context.Context, email string) (*User, error) {
 	if email == "" {
 		return nil, gorf.ErrNotFound
 	}
-	// Find, not Take: an unknown email is an ordinary answer here, and
-	// Take would have GORM log it as an error.
-	var found []User
-	if err := a.db.WithContext(ctx).Where(&User{Email: email}).Limit(1).Find(&found).Error; err != nil {
-		return nil, err
-	}
-	if len(found) == 0 {
-		return nil, gorf.ErrNotFound
-	}
-	return &found[0], nil
+	return one(ctx, a.Repo, "Email", email)
 }
 
 func normalize(email string) string { return strings.ToLower(strings.TrimSpace(email)) }
@@ -337,7 +395,8 @@ func (a *App) SetPassword(ctx context.Context, email, password string) error {
 	if err != nil {
 		return err
 	}
-	return a.db.WithContext(ctx).Model(user).Update("password_hash", hashed).Error
+	user.PasswordHash = hashed
+	return a.Repo.Update(ctx, user.ID(), user)
 }
 
 // setPasswordOf gives the user with that ID a new password, for the admin.
@@ -354,8 +413,7 @@ func (a *App) setPasswordOf(ctx context.Context, id, password string) error {
 // up, and returns the password so that it can be shown once. When there
 // are users already it does nothing and the password is empty.
 func (a *App) EnsureAdmin(ctx context.Context, email string) (password string, err error) {
-	var count int64
-	if err := a.db.WithContext(ctx).Model(&User{}).Count(&count).Error; err != nil || count > 0 {
+	if found, err := a.Repo.List(ctx, gorf.Query{Limit: 1}); err != nil || len(found.Items) > 0 {
 		return "", err
 	}
 	random := make([]byte, 15)

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -13,18 +14,24 @@ import (
 	"github.com/glebarez/sqlite"
 	"github.com/go-gorf/gorf"
 	"github.com/go-gorf/gorf/auth"
+	"github.com/go-gorf/gorf/dynamo"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
 )
 
-func setup(t *testing.T) (*gorf.Project, *App) {
+// inDynamo has every test of this package keep its users in DynamoDB
+// (the stand-in that is in memory) and not in SQLite:
+//
+//	GORF_USERS_STORE=dynamo go test ./auth/local
+var inDynamo = os.Getenv("GORF_USERS_STORE") == "dynamo"
+
+// newUsers returns the users app over an empty store.
+func newUsers(t *testing.T, tokens *auth.JWT) *App {
 	t.Helper()
-	gin.SetMode(gin.TestMode)
-	db, err := gorm.Open(sqlite.Open(filepath.Join(t.TempDir(), "users.sqlite")), &gorm.Config{Logger: logger.Discard})
-	if err != nil {
-		t.Fatal(err)
+	if inDynamo {
+		return usersInDynamo(t, tokens)
 	}
-	tokens, err := auth.NewHMAC([]byte("a-secret-that-is-long-enough-to-use!"))
+	db, err := gorm.Open(sqlite.Open(filepath.Join(t.TempDir(), "users.sqlite")), &gorm.Config{Logger: logger.Discard})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -32,6 +39,30 @@ func setup(t *testing.T) (*gorf.Project, *App) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	return users
+}
+
+func usersInDynamo(t *testing.T, tokens *auth.JWT) *App {
+	t.Helper()
+	client := dynamo.NewMemory()
+	users, err := NewWith(Stores{
+		Users:  dynamo.MustRepository[User](client, "users"),
+		Groups: dynamo.MustRepository[Group](client, "groups"),
+	}, tokens)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return users
+}
+
+func setup(t *testing.T) (*gorf.Project, *App) {
+	t.Helper()
+	gin.SetMode(gin.TestMode)
+	tokens, err := auth.NewHMAC([]byte("a-secret-that-is-long-enough-to-use!"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	users := newUsers(t, tokens)
 	p, err := gorf.New(gorf.Settings{Authenticators: []gorf.Authenticator{tokens}}, users)
 	if err != nil {
 		t.Fatal(err)
@@ -211,5 +242,64 @@ func TestAUserChangesTheirOwnPassword(t *testing.T) {
 	}
 	if _, err := users.Login(ctx, "tom@example.com", "battery staple"); err != nil {
 		t.Fatalf("the new password: %v", err)
+	}
+}
+
+// The users need nothing of GORM: any two repositories keep them.
+func TestUsersCanBeKeptInAnotherStore(t *testing.T) {
+	ctx := t.Context()
+	tokens, _ := auth.NewHMAC([]byte("a-secret-that-is-long-enough-to-use!"))
+	if _, err := NewWith(Stores{}, tokens); err == nil {
+		t.Error("an app with nowhere to keep its users was made")
+	}
+	users := usersInDynamo(t, tokens)
+	if err := users.Setup(nil); err != nil {
+		t.Fatalf("there are no tables for the app to make: %v", err)
+	}
+
+	password, err := users.EnsureAdmin(ctx, "first@example.com")
+	if err != nil || password == "" {
+		t.Fatalf("the first user: %v", err)
+	}
+	if again, err := users.EnsureAdmin(ctx, "second@example.com"); err != nil || again != "" {
+		t.Fatalf("a second first user was made: %v", err)
+	}
+	if _, err := users.Login(ctx, "First@Example.com", password); err != nil {
+		t.Fatalf("signing in: %v", err)
+	}
+	// The store holds an email to one user.
+	_, err = users.CreateUser(ctx, "first@example.com", "another password", false)
+	var refused *gorf.Error
+	if !errors.As(err, &refused) || refused.Fields["email"] == "" {
+		t.Fatalf("a second user with the email: %v", err)
+	}
+
+	if _, err := users.CreateGroup(ctx, "editors", "change_article"); err != nil {
+		t.Fatal(err)
+	}
+	maria, err := users.CreateUser(ctx, "maria@example.com", "a long password", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := users.AddToGroup(ctx, "maria@example.com", "editors"); err != nil {
+		t.Fatal(err)
+	}
+	if err := users.SetPassword(ctx, "maria@example.com", "a longer password"); err != nil {
+		t.Fatal(err)
+	}
+	token, err := users.Login(ctx, "maria@example.com", "a longer password")
+	if err != nil {
+		t.Fatalf("signing in with the new password: %v", err)
+	}
+	claims, err := tokens.Verify(token)
+	if err != nil {
+		t.Fatal(err)
+	}
+	user, err := users.userOf(ctx, claims)
+	if err != nil || user.ID() != maria.ID() {
+		t.Fatalf("the token's user: %v, %v", user, err)
+	}
+	if holder, ok := user.(gorf.PermissionHolder); !ok || !holder.HasPerm("change_article") || holder.HasPerm("delete_article") {
+		t.Error("the group's permissions did not reach the user")
 	}
 }

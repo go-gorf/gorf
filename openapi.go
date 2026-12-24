@@ -30,6 +30,8 @@ type resourceDoc struct {
 	filters   []fieldInfo
 	search    bool
 	orderable []string
+	// cursor is set when the store pages by cursor and does not count.
+	cursor bool
 }
 
 func (d *document) add(r resourceDoc) {
@@ -133,10 +135,11 @@ func queryParameter(name, description string, schema object) object {
 
 // listParameters are the query parameters a list request understands.
 func listParameters(r resourceDoc) []object {
-	params := []object{
-		queryParameter("page", "The page to return, from 1.", object{"type": "integer", "minimum": 1}),
-		queryParameter("page_size", "How many results a page holds.", object{"type": "integer", "minimum": 1}),
+	params := []object{queryParameter("page", "The page to return, from 1.", object{"type": "integer", "minimum": 1})}
+	if r.cursor {
+		params = []object{queryParameter("cursor", "Where the page starts: taken from the next of the page before.", object{"type": "string"})}
 	}
+	params = append(params, queryParameter("page_size", "How many results a page holds.", object{"type": "integer", "minimum": 1}))
 	if r.search {
 		params = append(params, queryParameter("search", "Text to look for.", object{"type": "string"}))
 	}

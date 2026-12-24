@@ -200,8 +200,11 @@ func Register[T any](site *Site, repo gorf.Repository[T], options ...ModelOption
 	}
 
 	fields := gorf.Describe[T]()
-	var sortable, text, plain []string
-	filters := []string{}
+	// What the list offers is what the store can do: a DynamoDB table,
+	// for one, is not sorted.
+	abilities := gorf.AbilitiesOf(repo)
+	sortable, filters := []string{}, []string{}
+	var text, plain []string
 	for _, f := range fields {
 		if f.Type == "boolean" {
 			filters = append(filters, f.Name)
@@ -211,11 +214,13 @@ func Register[T any](site *Site, repo gorf.Repository[T], options ...ModelOption
 			text = append(text, f.Name)
 			fallthrough
 		case "boolean", "integer", "number", "datetime":
-			sortable = append(sortable, f.Name)
+			if abilities.Order {
+				sortable = append(sortable, f.Name)
+			}
 			plain = append(plain, f.Name)
 		}
 	}
-	if opts.SearchFields == nil {
+	if opts.SearchFields == nil && abilities.Search {
 		opts.SearchFields = text
 	}
 	if opts.ListFields == nil {

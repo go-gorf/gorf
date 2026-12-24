@@ -46,6 +46,9 @@ func site(t *testing.T, options admin.Options) (*gorf.Project, *App, *auth.JWT) 
 	if err != nil {
 		t.Fatal(err)
 	}
+	if inDynamo {
+		users = usersInDynamo(t, tokens)
+	}
 	users.Accept(provider, External{GroupsClaim: "groups"})
 
 	articles := gormi.MustRepository[Article](db)
@@ -274,8 +277,8 @@ func TestOutsideUsersGetAUserHere(t *testing.T) {
 	}
 	// A second request makes no second user.
 	call(p, "GET", "/articles", "", token)
-	if _, total, _ := users.Repo.List(ctx, gorf.Query{Limit: 10}); total != 1 {
-		t.Errorf("there are %d users, want 1", total)
+	if found, _ := users.Repo.List(ctx, gorf.Query{Limit: 10}); len(found.Items) != 1 {
+		t.Errorf("there are %d users, want 1", len(found.Items))
 	}
 	// Nobody signs in as them with a password.
 	if _, err := users.Login(ctx, "maria@example.com", ""); err == nil {

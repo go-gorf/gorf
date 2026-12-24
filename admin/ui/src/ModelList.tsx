@@ -13,6 +13,11 @@ interface Props {
 
 // A model's objects as a table that can be searched, sorted and paged.
 // What is shown is all in the address, so a list can be linked to.
+/** cursorOf reads the cursor out of a page's link to the next one. */
+function cursorOf(next: string | null): string | null {
+  return next ? new URL(next, location.href).searchParams.get("cursor") : null;
+}
+
 export function ModelList({ model, query, say, onSessionEnded }: Props) {
   const [chosen, setChosen] = useState<string[]>([]);
   const [confirming, setConfirming] = useState(false);
@@ -56,6 +61,8 @@ export function ModelList({ model, query, say, onSessionEnded }: Props) {
 
   const change = (values: Record<string, string | null>) => {
     const next = new URLSearchParams(key);
+    // A cursor belongs to the list as it was searched and filtered.
+    if (!("cursor" in values)) next.delete("cursor");
     for (const [name, value] of Object.entries(values)) {
       if (value === null || value === "") next.delete(name);
       else next.set(name, value);
@@ -84,6 +91,7 @@ export function ModelList({ model, query, say, onSessionEnded }: Props) {
     const next = new URLSearchParams(key);
     for (const f of filters) next.delete(f);
     next.delete("page");
+    next.delete("cursor");
     return next;
   };
   const ordering = query.get("ordering") ?? "";
@@ -98,7 +106,7 @@ export function ModelList({ model, query, say, onSessionEnded }: Props) {
           <h1>
             Select {name} to {mayChange ? "change" : "view"}
           </h1>
-          <p className="muted subtitle">{page ? plural(page.count, name) : "\u00a0"}</p>
+          <p className="muted subtitle">{page && page.count !== undefined ? plural(page.count, name) : "\u00a0"}</p>
         </div>
         {mayAdd && (
           <a className="button primary" href={href(model.slug, "new")}>
@@ -252,7 +260,7 @@ export function ModelList({ model, query, say, onSessionEnded }: Props) {
         </table>
       </div>
 
-      {page && (page.previous || page.next) && (
+      {page && page.count !== undefined && (page.previous || page.next) && (
         <footer className="pager">
           <span className="muted">
             {first !== null ? `${first}–${first + page.results.length - 1} of ${page.count.toLocaleString()}` : `Page ${number}`}
@@ -261,6 +269,19 @@ export function ModelList({ model, query, say, onSessionEnded }: Props) {
             ← Previous
           </button>
           <button disabled={!page.next} onClick={() => change({ page: String(number + 1) })}>
+            Next →
+          </button>
+        </footer>
+      )}
+
+      {/* A store that pages by cursor only knows the way forward. */}
+      {page && page.count === undefined && (page.next || query.has("cursor")) && (
+        <footer className="pager">
+          <span className="muted">{query.has("cursor") ? "Further on" : "From the start"}</span>
+          <button disabled={!query.has("cursor")} onClick={() => change({ cursor: null })}>
+            ← First
+          </button>
+          <button disabled={!page.next} onClick={() => change({ cursor: cursorOf(page.next) })}>
             Next →
           </button>
         </footer>

@@ -20,6 +20,15 @@ jobs:
       fail-fast: false
       matrix:
         go: [stable, oldstable]
+    # The dynamo package is tested against DynamoDB Local as well as
+    # against its own stand-in.
+    services:
+      dynamodb:
+        image: amazon/dynamodb-local:latest
+        ports:
+          - 8000:8000
+    env:
+      DYNAMODB_ENDPOINT: http://localhost:8000
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
@@ -31,6 +40,8 @@ jobs:
         run: go build ./...
       - name: Test
         run: go test -race -coverprofile=coverage.out ./...
+      - name: Test the users app with its users in DynamoDB
+        run: GORF_USERS_STORE=dynamo go test -race -count=1 ./auth/local
       - name: Coverage
         if: matrix.go == 'stable'
         run: |

@@ -33,8 +33,12 @@ func (a *App) Admin(site *admin.Site) {
 
 // groupNames lists the names of all groups, in order.
 func (a *App) groupNames(ctx context.Context) ([]string, error) {
-	var names []string
-	err := a.db.WithContext(ctx).Model(&Group{}).Order("name").Pluck("name", &names).Error
+	groups, err := all(ctx, a.Groups)
+	names := make([]string, len(groups))
+	for i, group := range groups {
+		names[i] = group.Name
+	}
+	slices.Sort(names)
 	return names, err
 }
 
@@ -55,14 +59,7 @@ func (a *App) CreateGroup(ctx context.Context, name string, permissions ...strin
 }
 
 func (a *App) group(ctx context.Context, name string) (*Group, error) {
-	var found []Group
-	if err := a.db.WithContext(ctx).Where(&Group{Name: name}).Limit(1).Find(&found).Error; err != nil {
-		return nil, err
-	}
-	if len(found) == 0 {
-		return nil, gorf.ErrNotFound
-	}
-	return &found[0], nil
+	return one(ctx, a.Groups, "Name", name)
 }
 
 // AddToGroup puts a user in a group. It returns gorf.ErrNotFound if
