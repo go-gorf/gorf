@@ -7,7 +7,8 @@
 // http://localhost:8080/admin for the admin. It reads three settings from
 // the environment, all optional: TODO_SECRET signs the tokens, TODO_API_KEY
 // lets a script in, TODO_ADDR, such as "localhost:9000", says where to
-// listen, and TODO_ADMIN=off leaves the admin out.
+// listen, TODO_ADMIN=off leaves the admin out and TODO_BROWSE=off the
+// browsable API.
 package main
 
 import (
@@ -32,6 +33,8 @@ func main() {
 		Addr:   os.Getenv("TODO_ADDR"),
 		// TODO_ADMIN=off leaves the admin out.
 		AdminOff: os.Getenv("TODO_ADMIN") == "off",
+		// TODO_BROWSE=off leaves the browsable API out.
+		BrowseOff: os.Getenv("TODO_BROWSE") == "off",
 	})
 	if err != nil {
 		log.Fatal(err)

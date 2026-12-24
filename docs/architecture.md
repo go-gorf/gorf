@@ -16,6 +16,11 @@ app answers from their groups and permissions, read for each request. `gormi` is
 repository for GORM. Each ViewSet registered on the project's router is
 also described in the OpenAPI document.
 
+Two apps that come with gorf serve pages from inside the program: the
+[admin](admin.md), a React app, and the [browsable API](browse.md), which
+answers a browser's request for an API route with a page and leaves every
+other request alone.
+
 ## Decisions
 
 - **One module.** The framework, its apps and its command are released

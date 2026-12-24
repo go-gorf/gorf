@@ -74,6 +74,13 @@ func New(settings Settings, apps ...App) (*Project, error) {
 		engine.Use(Authentication(settings.Authenticators...))
 	}
 	engine.Use(settings.Middleware...)
+	// Before any route is registered, or the routes of the apps that come
+	// first would not have it.
+	for _, app := range apps {
+		if with, ok := app.(WithMiddleware); ok {
+			engine.Use(with.Middleware()...)
+		}
+	}
 
 	p := &Project{
 		settings: settings,

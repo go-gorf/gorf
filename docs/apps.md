@@ -105,6 +105,13 @@ var Hello = &gorf.BaseApp{
 }
 ```
 
+## Middleware of an app's own
+
+An app that has a `Middleware() []gin.HandlerFunc` method (`gorf.WithMiddleware`)
+brings middleware that runs on every request of the project, after the
+authenticators and the settings' own, wherever the app is in the list.
+The [browsable API](browse.md) is such an app.
+
 ## Routes
 
 `gorf.Router` has every method of Gin's router, so plain Gin handlers work

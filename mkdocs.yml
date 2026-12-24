@@ -14,6 +14,7 @@ nav:
       - Projects and apps: apps.md
       - ViewSets: viewsets.md
       - Authentication and permissions: auth.md
+      - The browsable API: browse.md
       - The admin: admin.md
       - The gorf command: cli.md
   - Architecture: architecture.md

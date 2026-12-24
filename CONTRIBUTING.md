@@ -56,7 +56,8 @@ gives the example a superuser and a database of its own, and clicks
 through the admin in Chromium; CI does the same on every push. A change to
 what a page does gets a test there. A test finds things as a person would,
 by a label or a button's name, and makes its own data, since the tests
-share one database.
+share one database. The browsable API's page, `browse/page.html`, is
+tested there too.
 
 ## The gorf command
 

@@ -114,6 +114,10 @@ And the list can be filtered, searched, sorted and paged:
 curl 'localhost:8080/api/todos?done=false&search=docs&ordering=-priority&page_size=10'
 ```
 
+Open <http://localhost:8080/api/todos> in a browser and the same route is
+a page: the reply, its filters and a form to add a todo. That is the
+[browsable API](browse.md).
+
 Open <http://localhost:8080/docs> for the whole API, and
 <http://localhost:8080/admin> for the [admin](admin.md): sign in with the
 same email and password.

@@ -17,6 +17,13 @@ type App interface {
 	Routes(r *Router)
 }
 
+// WithMiddleware is an App that brings middleware of its own. It runs on
+// every request of the project, after the authenticators and the
+// settings' middleware, whichever place the app has among the apps.
+type WithMiddleware interface {
+	Middleware() []gin.HandlerFunc
+}
+
 // BaseApp is an App made of plain functions, for apps that need no type of
 // their own. Either function may be nil.
 type BaseApp struct {

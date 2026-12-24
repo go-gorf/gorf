@@ -6,6 +6,12 @@ Notable changes to gorf. The format follows
 
 ## Unreleased
 
+- A browsable API, as Django REST framework has: package `browse`. A
+  route opened in a browser is a page that shows its reply and has a form
+  for each of its other methods; clients still get JSON. The todo example
+  has it.
+- An app can bring middleware of its own, with a `Middleware` method
+  (`gorf.WithMiddleware`).
 - The admin sets and changes users' passwords: a user's page has a
   Password field, kept only as a hash. A model of your own can take such
   values with `admin.ModelOptions.Secrets`.

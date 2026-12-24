@@ -39,7 +39,8 @@ func routes(r *gorf.Router) {
 
 That is `GET /api/todos?done=false&search=milk&ordering=-created_at&page=2`,
 `POST /api/todos`, and `GET`, `PUT`, `PATCH` and `DELETE` on
-`/api/todos/:id`, described at `/openapi.json` and browsable at `/docs`.
+`/api/todos/:id`, described at `/openapi.json`, shown at `/docs`, and
+[browsable](#the-browsable-api): open any of them in a browser.
 
 ## Start a project
 
@@ -71,6 +72,7 @@ have, `go get github.com/go-gorf/gorf`.
 | `gorf/auth/oidc` | Sign-in with any OpenID Connect provider |
 | `gorf/auth/cognito` | A login app and JWT settings for Amazon Cognito |
 | `gorf/admin` | An admin site: pages to manage every model you register |
+| `gorf/browse` | A browsable API: open a route in a browser, see its reply and try it |
 | `gorf/cmd/gorf` | The command that writes new projects and apps |
 
 ## How it fits together
@@ -88,6 +90,25 @@ for GORM, and any other store can be put behind the same interface.
 The images, one for light pages and one for dark, are exported from [docs/architecture.drawio](docs/architecture.drawio);
 edit that file in [Draw.io](https://www.drawio.com), run `just diagram`, and
 commit all three. The tests fail if an image is not of the file as it stands.
+
+## The browsable API
+
+As in Django REST framework, a route opened in a browser is a page: what
+it answers, its filters, and a form for each of its other methods.
+Clients still get JSON.
+
+```go
+api := browse.New(browse.Options{LoginPath: "/auth/login"})
+project, err := gorf.New(settings, users, todosApp, api)
+```
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/browse-dark.png">
+  <img src="docs/img/browse-light.png" alt="A todo's page in the browsable API">
+</picture>
+
+It is one page compiled into your program, shows only what the signed-in
+user may see, and is switched off with `browse.Options{Disabled: true}`.
 
 ## The admin
 

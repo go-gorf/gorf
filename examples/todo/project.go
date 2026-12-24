@@ -5,6 +5,7 @@ import (
 	"github.com/go-gorf/gorf/admin"
 	"github.com/go-gorf/gorf/auth"
 	"github.com/go-gorf/gorf/auth/local"
+	"github.com/go-gorf/gorf/browse"
 	"github.com/go-gorf/gorf/examples/todo/todos"
 	"gorm.io/gorm"
 )
@@ -19,12 +20,14 @@ type config struct {
 	Addr string
 	// AdminOff leaves the admin out, for where it should not be reachable.
 	AdminOff bool
+	// BrowseOff leaves the browsable API out: every request gets JSON.
+	BrowseOff bool
 }
 
 // newProject puts the project together. A request is signed in by a token
 // from the users app or by an API key; the todos app serves the API; and
 // the admin manages the todos, the users and their groups, signing staff
-// in with the same users app.
+// in with the same users app. The API can be tried from a browser.
 func newProject(db *gorm.DB, cfg config) (*gorf.Project, *local.App, error) {
 	tokens, err := auth.NewHMAC(cfg.Secret)
 	if err != nil {
@@ -54,11 +57,15 @@ func newProject(db *gorm.DB, cfg config) (*gorf.Project, *local.App, error) {
 	})
 	users.Admin(site) // the users and their groups
 
+	// Open /api/todos in a browser and you get a page to try the API on,
+	// signed in through the users app. Clients still get JSON.
+	browsable := browse.New(browse.Options{LoginPath: "/auth/login", Disabled: cfg.BrowseOff})
+
 	project, err := gorf.New(gorf.Settings{
 		Title:          "Todo API",
 		Version:        "1.0.0",
 		Addr:           cfg.Addr,
 		Authenticators: authenticators,
-	}, users, todoApp, site)
+	}, users, todoApp, site, browsable)
 	return project, users, err
 }

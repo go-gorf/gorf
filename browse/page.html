@@ -1,0 +1,481 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}}</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #f5f7f9; --panel: #fff; --text: #1c2430; --muted: #5d6b7a; --line: #dfe5ea;
+  --accent: #0f766e; --accent-text: #fff; --bar: #0b5f58; --soft: #e2f1ef; --code: #f3f6f8;
+  --get: #0f766e; --post: #1d6fb8; --put: #9a6700; --patch: #7a4fb5; --delete: #c0392b;
+  --string: #0b6e4f; --number: #1d6fb8; --keyword: #9a3d9a; --danger: #c0392b;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f1419; --panel: #161c24; --text: #e6edf3; --muted: #9aa7b4; --line: #2a333d;
+    --accent: #2dd4bf; --accent-text: #05221f; --bar: #0f3d3a; --soft: #12302d; --code: #0f1419;
+    --get: #2dd4bf; --post: #6cb6ff; --put: #e3b341; --patch: #c297ff; --delete: #ff7b72;
+    --string: #7ee2b8; --number: #6cb6ff; --keyword: #d2a8ff; --danger: #ff7b72;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+.bar { display: flex; align-items: center; gap: 12px; padding: 12px 24px; background: var(--bar); color: #fff; }
+.bar a.brand { color: #fff; font-weight: 650; font-size: 17px; }
+.tag { font-size: 12px; padding: 1px 8px; border-radius: 999px; background: rgb(255 255 255 / 18%); }
+.spacer { flex: 1; }
+.bar button { background: transparent; color: #fff; border-color: rgb(255 255 255 / 45%); }
+.crumbs { padding: 9px 24px; background: var(--soft); border-bottom: 1px solid var(--line); font-size: 14px; }
+.crumbs span { color: var(--muted); margin: 0 6px; }
+main { max-width: 1080px; margin: 0 auto; padding: 24px; }
+h1 { font-size: 22px; font-weight: 600; margin: 0 0 4px; }
+h2 { font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 0 0 10px; }
+p.lead { margin: 0 0 18px; color: var(--muted); }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; margin-bottom: 18px; }
+.request { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 14px; }
+.request .url { word-break: break-all; flex: 1; }
+.method { font: 700 12px ui-monospace, SFMono-Regular, Menlo, monospace; padding: 2px 8px; border-radius: 5px; color: #fff; background: var(--muted); }
+.method.GET { background: var(--get); } .method.POST { background: var(--post); } .method.PUT { background: var(--put); }
+.method.PATCH { background: var(--patch); } .method.DELETE { background: var(--delete); }
+@media (prefers-color-scheme: dark) { .method { color: #0f1419; } }
+.status { font-weight: 650; }
+.status.ok { color: var(--get); } .status.bad { color: var(--danger); }
+.meta { color: var(--muted); font-size: 13px; margin: 6px 0 10px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+pre { margin: 0; padding: 14px; background: var(--code); border: 1px solid var(--line); border-radius: 8px; overflow: auto; font: 13px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre; }
+pre a { text-decoration: underline; }
+.k { color: var(--text); } .s { color: var(--string); } .n { color: var(--number); } .b { color: var(--keyword); }
+label { display: block; font-weight: 600; font-size: 14px; margin-bottom: 4px; }
+label small { font-weight: 400; color: var(--muted); }
+input[type=text], input[type=number], input[type=password], input[type=search], textarea, select {
+  width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel); color: var(--text); font: inherit;
+}
+textarea { font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; min-height: 120px; }
+input:focus, textarea:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+button { font: inherit; font-weight: 600; padding: 7px 14px; border-radius: 7px; border: 1px solid var(--line); background: var(--panel); color: var(--text); cursor: pointer; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+button.danger { color: var(--danger); border-color: var(--danger); }
+button:disabled { opacity: .5; cursor: default; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px 14px; }
+.field { margin-bottom: 12px; }
+.field .hint { color: var(--muted); font-size: 12.5px; margin-top: 3px; }
+.field .problem { color: var(--danger); font-size: 13px; margin-top: 3px; }
+.check { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; }
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+.tabs button[aria-selected=true] { border-color: var(--accent); box-shadow: inset 0 -2px 0 var(--accent); }
+.routes { width: 100%; border-collapse: collapse; }
+.routes td { padding: 9px 6px; border-top: 1px solid var(--line); vertical-align: top; }
+.routes tr:first-child td { border-top: 0; }
+.routes td.path { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 14px; }
+.routes .method { margin-right: 4px; }
+.note { color: var(--muted); font-size: 14px; }
+.signin { max-width: 420px; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header class="bar">
+  <a class="brand" id="brand" href="#">{{title}}</a>
+  <span class="tag">browsable API</span>
+  <span class="spacer"></span>
+  <span id="who"></span>
+</header>
+<nav class="crumbs" id="crumbs" aria-label="Where you are"></nav>
+<main id="main"><p class="note">Loading…</p></main>
+<script id="config" type="application/json">"{{config}}"</script>
+<script>
+"use strict";
+const config = JSON.parse(document.getElementById("config").textContent);
+const tokenKey = "gorf-browse-token";
+const main = document.getElementById("main");
+let doc = null;
+
+/** el makes an element: el("a", {href: "/x", class: "k"}, "text", child). */
+function el(tag, attrs, ...children) {
+  const node = document.createElement(tag);
+  for (const [name, value] of Object.entries(attrs || {})) {
+    if (value === false || value == null) continue;
+    if (name.startsWith("on")) node.addEventListener(name.slice(2), value);
+    else if (name === "class") node.className = value;
+    else node.setAttribute(name, value === true ? "" : value);
+  }
+  for (const child of children.flat()) {
+    if (child != null && child !== false) node.append(child);
+  }
+  return node;
+}
+
+/** put replaces what a node holds, leaving out what is not there. */
+function put(node, ...children) {
+  node.replaceChildren(...children.flat().filter((child) => child != null && child !== false));
+}
+
+/** call sends a request as the page's user and reads the reply. */
+async function call(method, url, body) {
+  const headers = { Accept: "application/json" };
+  const token = sessionStorage.getItem(tokenKey);
+  if (token) headers.Authorization = "Bearer " + token;
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  const reply = await fetch(url, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+  const text = await reply.text();
+  let data = null;
+  try { data = text === "" ? null : JSON.parse(text); } catch { data = text; }
+  return { method, url, status: reply.status, statusText: reply.statusText, type: reply.headers.get("Content-Type") || "", data };
+}
+
+/** methodsOf lists a route's methods in the order people expect them. */
+function methodsOf(operations) {
+  return ["get", "post", "put", "patch", "delete"].filter((m) => operations[m]).map((m) => m.toUpperCase());
+}
+
+/** resolve follows a $ref of the OpenAPI document. */
+function resolve(schema) {
+  if (schema && schema.$ref) return schema.$ref.split("/").slice(1).reduce((at, key) => at && at[key], doc) || {};
+  return schema || {};
+}
+
+/** templateOf finds the documented route the address is one of: /todos/{id} for /todos/3. */
+function templateOf(path) {
+  const exact = doc.paths[path] ? path : null;
+  if (exact) return exact;
+  return Object.keys(doc.paths).find((template) => {
+    const pattern = "^" + template.split("/").map((part) => (/^\{.*\}$/.test(part) ? "[^/]+" : part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))).join("/") + "$";
+    return new RegExp(pattern).test(path);
+  }) || null;
+}
+
+/** json draws a value as indented JSON, with links where a value leads somewhere. */
+function json(value, linkFor, indent = "", key = null) {
+  const out = document.createDocumentFragment();
+  const add = (...nodes) => out.append(...nodes);
+  if (value === null || typeof value === "boolean") add(el("span", { class: "b" }, String(value)));
+  else if (typeof value === "number") {
+    const to = linkFor && linkFor(key, value);
+    add(to ? el("a", { href: to }, String(value)) : el("span", { class: "n" }, String(value)));
+  } else if (typeof value === "string") {
+    const text = JSON.stringify(value);
+    const to = (/^https?:\/\/|^\//.test(value) && !/\s/.test(value)) ? value : linkFor && linkFor(key, value);
+    add(to ? el("a", { href: to }, text) : el("span", { class: "s" }, text));
+  } else if (Array.isArray(value)) {
+    if (value.length === 0) add("[]");
+    else {
+      add("[\n");
+      value.forEach((item, i) => add(indent + "  ", json(item, linkFor, indent + "  "), i < value.length - 1 ? ",\n" : "\n"));
+      add(indent + "]");
+    }
+  } else {
+    const keys = Object.keys(value);
+    if (keys.length === 0) add("{}");
+    else {
+      add("{\n");
+      keys.forEach((name, i) => add(indent + "  ", el("span", { class: "k" }, JSON.stringify(name)), ": ", json(value[name], linkFor, indent + "  ", name), i < keys.length - 1 ? ",\n" : "\n"));
+      add(indent + "}");
+    }
+  }
+  return out;
+}
+
+/** who draws the sign-in state at the top. */
+function who() {
+  const box = document.getElementById("who");
+  box.replaceChildren();
+  if (sessionStorage.getItem(tokenKey)) {
+    box.append(el("button", { onclick: () => { sessionStorage.removeItem(tokenKey); location.reload(); } }, "Sign out"));
+  } else {
+    box.append(el("button", { onclick: () => signIn() }, "Sign in"));
+  }
+}
+
+/** signIn shows the form that gets a token, or takes one. */
+function signIn(reason) {
+  const problem = el("p", { class: "problem", role: "alert", hidden: true });
+  const fail = (text) => { problem.textContent = text; problem.hidden = false; };
+  const done = (token) => { sessionStorage.setItem(tokenKey, token); location.reload(); };
+  const username = el("input", { type: "text", id: "signin-username", autocomplete: "username" });
+  const password = el("input", { type: "password", id: "signin-password", autocomplete: "current-password" });
+  const token = el("input", { type: "text", id: "signin-token", autocomplete: "off", placeholder: "eyJ…" });
+  const byPassword = config.login && el("form", {
+    onsubmit: async (event) => {
+      event.preventDefault();
+      const reply = await call("POST", config.login, { email: username.value, username: username.value, password: password.value });
+      if (reply.status < 300 && reply.data && reply.data.token) return done(reply.data.token);
+      fail((reply.data && reply.data.message) || "Signing in failed (" + reply.status + ").");
+    },
+  },
+    el("div", { class: "field" }, el("label", { for: "signin-username" }, "Username or email"), username),
+    el("div", { class: "field" }, el("label", { for: "signin-password" }, "Password"), password),
+    el("div", { class: "row" }, el("button", { class: "primary" }, "Sign in")),
+  );
+  const byToken = el("form", { onsubmit: (event) => { event.preventDefault(); if (token.value.trim()) done(token.value.trim()); } },
+    el("div", { class: "field" }, el("label", { for: "signin-token" }, config.login ? "Or an access token" : "Access token"), token,
+      el("div", { class: "hint" }, "Sent as “Authorization: Bearer …” and kept until this tab is closed.")),
+    el("div", { class: "row" }, el("button", { class: byPassword ? "" : "primary" }, "Use this token")),
+  );
+  main.replaceChildren(
+    el("h1", {}, "Sign in"),
+    el("p", { class: "lead" }, reason || "Requests from this page are then made as you."),
+    el("div", { class: "panel signin" }, problem, byPassword, byPassword && el("hr", { style: "border:0;border-top:1px solid var(--line);margin:16px 0" }), byToken),
+  );
+}
+
+/** crumbs draws the way back: the address, one link for each part that is a route. */
+function crumbs(path) {
+  const nav = document.getElementById("crumbs");
+  nav.replaceChildren(el("a", { href: config.root }, "API root"));
+  let at = "";
+  for (const part of path.split("/").filter(Boolean)) {
+    at += "/" + part;
+    nav.append(el("span", {}, "›"), templateOf(at) ? el("a", { href: at }, decodeURIComponent(part)) : decodeURIComponent(part));
+  }
+}
+
+/** index lists the project's routes. */
+function index() {
+  document.getElementById("crumbs").replaceChildren("API root");
+  const rows = Object.keys(doc.paths).sort().map((path) => {
+    const methods = methodsOf(doc.paths[path]);
+    const first = Object.values(doc.paths[path])[0] || {};
+    return el("tr", {},
+      el("td", { class: "path" }, path.includes("{") ? path : el("a", { href: path }, path)),
+      el("td", {}, methods.map((m) => el("span", { class: "method " + m }, m))),
+      el("td", { class: "note" }, (first.tags || []).join(", ")),
+    );
+  });
+  main.replaceChildren(
+    el("h1", {}, (doc.info && doc.info.title) || config.title),
+    el("p", { class: "lead" }, "The routes of this API. Open one to see what it answers and to try it."),
+    el("div", { class: "panel" }, rows.length ? el("table", { class: "routes" }, el("tbody", {}, rows)) : el("p", { class: "note" }, "No routes are described yet: register a ViewSet.")),
+    el("p", { class: "note" }, "Machine-readable: ", el("a", { href: config.root + "/openapi.json" }, "the OpenAPI document"), "."),
+  );
+}
+
+/** input makes the control for one field of a schema and says how to read it. */
+function input(name, schema, value, id) {
+  schema = resolve(schema);
+  const type = schema.type;
+  if (type === "boolean") {
+    const box = el("input", { type: "checkbox", id });
+    box.checked = value === true;
+    return { node: box, read: () => box.checked, check: true };
+  }
+  if (type === "integer" || type === "number") {
+    const box = el("input", { type: "number", id, step: type === "integer" ? "1" : "any" });
+    if (value != null) box.value = value;
+    return { node: box, read: () => (box.value === "" ? undefined : Number(box.value)) };
+  }
+  if (type === "array" || type === "object" || type === undefined) {
+    const box = el("textarea", { id, rows: "3", style: "min-height:70px" });
+    if (value != null) box.value = JSON.stringify(value, null, 2);
+    return { node: box, read: () => (box.value.trim() === "" ? undefined : JSON.parse(box.value)), hint: "JSON" };
+  }
+  const box = el("input", { type: "text", id, placeholder: schema.format === "date-time" ? "2026-01-31T09:00:00Z" : "" });
+  if (value != null) box.value = value;
+  return {
+    node: box,
+    read: () => (box.value === "" ? (schema.nullable ? null : undefined) : box.value),
+    hint: schema.format === "date-time" ? "A time, as in the placeholder" : schema.enum ? "One of: " + schema.enum.join(", ") : "",
+    text: true,
+  };
+}
+
+/** writer draws the form for one method that sends a body, and sends it. */
+function writer(method, operation, current, show) {
+  const schema = resolve((((operation.requestBody || {}).content || {})["application/json"] || {}).schema);
+  const properties = schema.properties || {};
+  const required = schema.required || [];
+  // What has to be given comes first; the document lists fields by name.
+  const names = Object.keys(properties)
+    .filter((name) => !resolve(properties[name]).readOnly)
+    .sort((a, b) => Number(required.includes(b)) - Number(required.includes(a)));
+  const fields = names.map((name) => {
+    const id = method + "-" + name;
+    const control = input(name, properties[name], current ? current[name] : undefined, id);
+    const problem = el("div", { class: "problem", hidden: true });
+    const title = [name, required.includes(name) && method !== "PATCH" ? el("small", {}, " required") : null];
+    const node = control.check
+      ? el("div", { class: "field" }, el("label", { class: "check", for: id }, control.node, name), problem)
+      : el("div", { class: "field" }, el("label", { for: id }, title), control.node, control.hint && el("div", { class: "hint" }, control.hint), problem);
+    return { name, control, problem, node };
+  });
+  const raw = el("textarea", { id: method + "-raw", "aria-label": "The body as JSON" });
+  const rawProblem = el("div", { class: "problem", hidden: true });
+  const form = el("div", {}, el("div", { class: "grid" }, fields.map((f) => f.node)));
+  const rawBox = el("div", { hidden: true }, raw, rawProblem);
+  let asRaw = false;
+
+  /** body reads the form: PATCH sends what differs, PUT everything, POST what was filled in. */
+  const body = () => {
+    const out = {};
+    for (const f of fields) {
+      let value = f.control.read();
+      if (value === undefined && method === "PUT" && f.control.text) value = "";
+      if (value === undefined) continue;
+      if (method === "PATCH" && current && JSON.stringify(current[f.name]) === JSON.stringify(value)) continue;
+      out[f.name] = value;
+    }
+    return out;
+  };
+  const toggle = el("button", { type: "button", onclick: () => {
+    asRaw = !asRaw;
+    if (asRaw) { try { raw.value = JSON.stringify(body(), null, 2); } catch { raw.value = "{}"; } }
+    form.hidden = asRaw; rawBox.hidden = !asRaw;
+    toggle.textContent = asRaw ? "Use the form" : "Write JSON";
+  } }, "Write JSON");
+  const send = el("button", { class: "primary", type: "submit" }, method);
+  return el("form", {
+    onsubmit: async (event) => {
+      event.preventDefault();
+      fields.forEach((f) => (f.problem.hidden = true));
+      rawProblem.hidden = true;
+      let sent;
+      try { sent = asRaw ? JSON.parse(raw.value || "{}") : body(); } catch {
+        rawProblem.textContent = "This is not valid JSON."; rawProblem.hidden = false;
+        if (!asRaw) { rawProblem.textContent = ""; fields.filter((f) => f.control.hint === "JSON").forEach((f) => { f.problem.textContent = "is not valid JSON"; f.problem.hidden = false; }); }
+        return;
+      }
+      send.disabled = true;
+      const reply = await call(method, location.pathname, sent);
+      send.disabled = false;
+      const wrong = (reply.data && reply.data.fields) || {};
+      for (const f of fields) {
+        if (wrong[f.name]) { f.problem.textContent = wrong[f.name]; f.problem.hidden = false; }
+      }
+      show(reply, sent);
+    },
+  }, form, rawBox, el("div", { class: "row" }, send, toggle));
+}
+
+/** resource draws the page of one route: what it answers, and its other methods. */
+async function resource(template) {
+  const operations = doc.paths[template];
+  const isItem = template.endsWith("}");
+  crumbs(location.pathname);
+  const here = location.pathname + location.search;
+  const first = await call("GET", here);
+  let current = first.status < 300 && isItem ? first.data : null;
+
+  const title = el("h1", {}, (operations.get && operations.get.summary) || template);
+  const reply = el("div", { class: "panel" });
+  const itemTemplate = Object.keys(doc.paths).find((path) => path.startsWith(template + "/{") && path.split("/").length === template.split("/").length + 1);
+  const linkFor = (key, value) => (!isItem && itemTemplate && key === "id" ? location.pathname.replace(/\/$/, "") + "/" + encodeURIComponent(value) : null);
+
+  /** show draws a reply: the request, how it went and what came back. */
+  const show = (result, sent) => {
+    const ok = result.status < 400;
+    const allowed = methodsOf(operations).join(", ");
+    const body = el("pre", { "aria-label": "The reply" });
+    if (result.data === null) body.append(el("span", { class: "b" }, "(no content)"));
+    else if (typeof result.data === "string") body.append(result.data);
+    else body.append(json(result.data, result.method === "GET" ? linkFor : null));
+    const extras = [];
+    if (result.status === 401) extras.push(el("p", { class: "note" }, "This route wants to know who you are. ", el("a", { href: "#", onclick: (e) => { e.preventDefault(); signIn("Sign in to use " + location.pathname + "."); } }, "Sign in"), "."));
+    if (result.method === "POST" && result.status === 201 && result.data && result.data.id != null && itemTemplate) {
+      const to = location.pathname.replace(/\/$/, "") + "/" + encodeURIComponent(result.data.id);
+      extras.push(el("p", { class: "note" }, "Created: ", el("a", { href: to }, to)));
+    }
+    if (result.method === "DELETE" && ok) {
+      const up = location.pathname.replace(/\/[^/]+\/?$/, "") || "/";
+      extras.push(el("p", { class: "note" }, "Deleted. Back to ", el("a", { href: up }, up), "."));
+    }
+    put(reply,
+      el("h2", {}, "Reply"),
+      el("div", { class: "request" },
+        el("span", { class: "method " + result.method }, result.method),
+        el("span", { class: "url" }, result.url),
+        result.method === "GET" && el("a", { href: result.url + (result.url.includes("?") ? "&" : "?") + "format=json" }, "as JSON"),
+      ),
+      el("div", { class: "meta" },
+        el("span", { class: "status " + (ok ? "ok" : "bad") }, "HTTP " + result.status + " " + result.statusText), el("br"),
+        "Allow: " + allowed, el("br"), "Content-Type: " + (result.type || "none"),
+      ),
+      sent !== undefined && el("details", { style: "margin-bottom:10px" }, el("summary", { class: "note" }, "What was sent"), el("pre", {}, json(sent))),
+      body, extras,
+    );
+    if ((result.method === "PUT" || result.method === "PATCH") && ok && result.data) current = result.data;
+  };
+  show(first);
+
+  const sections = [title, el("p", { class: "lead" }, template)];
+
+  sections.push(reply);
+
+  if (first.data && typeof first.data === "object" && ("next" in first.data || "previous" in first.data)) {
+    const to = (address) => { const url = new URL(address, location.href); return url.pathname + url.search; };
+    sections.push(el("div", { class: "row", style: "margin:-6px 0 18px" },
+      first.data.previous ? el("a", { href: to(first.data.previous) }, "← Previous") : el("span", { class: "note" }, "← Previous"),
+      first.data.next ? el("a", { href: to(first.data.next) }, "Next →") : el("span", { class: "note" }, "Next →"),
+      typeof first.data.count === "number" && el("span", { class: "note" }, first.data.count + " in all"),
+    ));
+  }
+
+  // Search, ordering, filters and paging, from the list's query parameters.
+  const params = ((operations.get || {}).parameters || []).filter((p) => p.in === "query");
+  if (params.length > 0) {
+    const query = new URLSearchParams(location.search);
+    const controls = params.map((p) => {
+      const schema = resolve(p.schema);
+      const id = "query-" + p.name;
+      let node;
+      if (schema.type === "boolean") {
+        node = el("select", { id }, el("option", { value: "" }, "any"), el("option", { value: "true" }, "true"), el("option", { value: "false" }, "false"));
+        node.value = query.get(p.name) || "";
+      } else {
+        node = el("input", { type: schema.type === "integer" || schema.type === "number" ? "number" : "text", id });
+        node.value = query.get(p.name) || "";
+      }
+      return { name: p.name, node, box: el("div", { class: "field", title: p.description || "" }, el("label", { for: id }, p.name), node) };
+    });
+    sections.push(el("form", { class: "panel", onsubmit: (event) => {
+      event.preventDefault();
+      const next = new URLSearchParams();
+      controls.forEach((c) => { if (c.node.value !== "") next.set(c.name, c.node.value); });
+      const text = next.toString();
+      location.assign(location.pathname + (text ? "?" + text : ""));
+    } },
+      el("h2", {}, "Search, order and filter"),
+      el("div", { class: "grid" }, controls.map((c) => c.box)),
+      el("div", { class: "row" }, el("button", { class: "primary" }, "GET"), location.search && el("a", { href: location.pathname }, "Clear")),
+    ));
+  }
+
+  // The route's other methods, one tab each.
+  const writes = ["post", "put", "patch", "delete"].filter((m) => operations[m]);
+  if (writes.length > 0) {
+    const panes = {};
+    const tabs = writes.map((m) => {
+      const method = m.toUpperCase();
+      panes[m] = method === "DELETE"
+        ? el("div", {}, el("p", { class: "note" }, "Deletes this object. It cannot be undone."),
+            el("button", { class: "danger", onclick: async () => { if (confirm("Delete " + location.pathname + "?")) show(await call("DELETE", location.pathname)); } }, "DELETE"))
+        : writer(method, operations[m], method === "POST" ? null : current, show);
+      return el("button", { type: "button", role: "tab", "aria-selected": "false", onclick: () => choose(m) }, el("span", { class: "method " + method }, method));
+    });
+    const choose = (m) => writes.forEach((name, i) => { panes[name].hidden = name !== m; tabs[i].setAttribute("aria-selected", String(name === m)); });
+    sections.push(el("div", { class: "panel" }, el("h2", {}, "Try it"), el("div", { class: "tabs", role: "tablist" }, tabs), writes.map((m) => panes[m])));
+    choose(writes[0]);
+  }
+  put(main, sections);
+}
+
+(async function start() {
+  document.getElementById("brand").setAttribute("href", config.root);
+  who();
+  try {
+    const got = await call("GET", config.root + "/openapi.json");
+    doc = got.data;
+    if (!doc || !doc.paths) throw new Error("the list of routes could not be read");
+    const path = location.pathname.replace(/\/+$/, "") || "/";
+    const template = path === config.root ? null : templateOf(path);
+    if (template) await resource(template);
+    else index();
+  } catch (problem) {
+    main.replaceChildren(el("div", { class: "panel" }, el("p", { class: "problem", role: "alert" }, "This page could not be drawn: " + problem.message)));
+  }
+})();
+</script>
+</body>
+</html>

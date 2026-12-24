@@ -28,6 +28,8 @@ filtering, search, ordering and an OpenAPI document.
 - **An admin.** Register a model and manage its objects from the browser.
   It is compiled into your program: nothing else to deploy.
 - **OpenAPI.** `/openapi.json` describes the API and `/docs` lets you try it.
+- **A browsable API.** Open a route in a browser and it is a [page](browse.md)
+  with its reply and a form for each method, as in Django REST framework.
 - **Any store.** GORM is supported out of the box; anything else fits
   behind a five-method interface.
 
