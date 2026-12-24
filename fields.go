@@ -18,6 +18,10 @@ type fieldInfo struct {
 	typ      reflect.Type
 	readOnly bool // tagged gorf:"readonly": never taken from a request
 	required bool
+	// What a Serializer adds: a write-only field is taken and never
+	// shown; an excluded one is neither.
+	writeOnly bool
+	excluded  bool
 }
 
 // fieldsOf lists the fields of a model that appear in its JSON, with the

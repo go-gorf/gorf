@@ -23,7 +23,8 @@ import (
 //
 // The model's own struct tags say how it is read and checked: `json` names
 // a field, `binding` validates it as in Gin, and `gorf:"readonly"` marks a
-// field that clients see and never set, such as an id.
+// field that clients see and never set, such as an id. A Serializer says
+// more where that is not enough.
 //
 // Fields are named by their JSON names in FilterFields, SearchFields,
 // OrderFields and Ordering.
@@ -51,6 +52,10 @@ type ViewSet[T any] struct {
 	// Ordering is the order of the list when the request asks for none,
 	// written like the ordering parameter.
 	Ordering []string
+	// Serializer says which fields are shown and taken, adds computed
+	// ones and checks an object as a whole. Without one, the model's
+	// struct tags say it all.
+	Serializer *Serializer[T]
 }
 
 // Page is one page of a list.
@@ -64,6 +69,8 @@ type Page[T any] struct {
 // resource is a ViewSet with its settings checked and its defaults filled in.
 type resource[T any] struct {
 	repo        Repository[T]
+	serializer  *Serializer[T]
+	computed    []string
 	permissions []Permission
 	fields      []fieldInfo
 	filters     []fieldInfo
@@ -116,6 +123,7 @@ func (v *ViewSet[T]) Register(r *Router, path string) {
 			path:      joinPath(r.base, path),
 			actions:   actions,
 			fields:    rs.fields,
+			computed:  rs.computed,
 			filters:   rs.filters,
 			search:    len(rs.search) > 0,
 			orderable: v.OrderFields,
@@ -136,6 +144,13 @@ func (v *ViewSet[T]) compile() (*resource[T], error) {
 		orderable:   map[string]fieldInfo{},
 		pageSize:    v.PageSize,
 		maxPageSize: v.MaxPageSize,
+	}
+	if v.Serializer != nil {
+		shaped, err := v.Serializer.apply(fields)
+		if err != nil {
+			return nil, err
+		}
+		rs.fields, rs.serializer, rs.computed = shaped, v.Serializer, v.Serializer.computed()
 	}
 	if rs.pageSize <= 0 {
 		rs.pageSize = 20
@@ -209,10 +224,14 @@ func (rs *resource[T]) list(c *gin.Context) {
 		Fail(c, err)
 		return
 	}
-	if items == nil {
-		items = []T{}
+	results := make([]any, len(items))
+	for i := range items {
+		if results[i], err = rs.show(c, &items[i]); err != nil {
+			Fail(c, err)
+			return
+		}
 	}
-	out := Page[T]{Count: total, Results: items}
+	out := Page[any]{Count: total, Results: results}
 	if int64(page*size) < total {
 		out.Next = pageLink(c, page+1)
 	}
@@ -289,7 +308,7 @@ func (rs *resource[T]) create(c *gin.Context) {
 		Fail(c, err)
 		return
 	}
-	c.JSON(http.StatusCreated, obj)
+	rs.reply(c, http.StatusCreated, obj)
 }
 
 func (rs *resource[T]) retrieve(c *gin.Context) {
@@ -298,7 +317,7 @@ func (rs *resource[T]) retrieve(c *gin.Context) {
 		Fail(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, obj)
+	rs.reply(c, http.StatusOK, obj)
 }
 
 // update serves PUT, which replaces every field a client may set, and,
@@ -328,7 +347,7 @@ func (rs *resource[T]) update(partial bool) gin.HandlerFunc {
 			Fail(c, err)
 			return
 		}
-		c.JSON(http.StatusOK, obj)
+		rs.reply(c, http.StatusOK, obj)
 	}
 }
 
@@ -351,6 +370,9 @@ func (rs *resource[T]) read(c *gin.Context, obj, base *T) error {
 		if err := binding.Validator.ValidateStruct(obj); err != nil {
 			return inputError(err, rs.fields)
 		}
+	}
+	if rs.serializer != nil && rs.serializer.Validate != nil {
+		return rs.serializer.Validate(c, obj)
 	}
 	return nil
 }

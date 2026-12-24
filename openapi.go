@@ -26,6 +26,7 @@ type resourceDoc struct {
 	path      string
 	actions   []Action
 	fields    []fieldInfo
+	computed  []string
 	filters   []fieldInfo
 	search    bool
 	orderable []string
@@ -47,7 +48,7 @@ func (d *document) build() object {
 	paths := object{}
 	schemas := object{"Error": errorSchema()}
 	for _, r := range d.resources {
-		schemas[r.name] = modelSchema(r.fields)
+		schemas[r.name] = modelSchema(r.fields, r.computed)
 		collection, item := object{}, object{}
 		for _, action := range r.actions {
 			switch action {
@@ -175,18 +176,28 @@ func errorSchema() object {
 }
 
 // modelSchema describes a model by its fields.
-func modelSchema(fields []fieldInfo) object {
+func modelSchema(fields []fieldInfo, computed []string) object {
 	properties := object{}
 	var required []string
 	for _, f := range fields {
+		if f.excluded {
+			continue
+		}
 		schema := typeSchema(f.typ)
 		if f.readOnly {
 			schema["readOnly"] = true
+		}
+		if f.writeOnly {
+			schema["writeOnly"] = true
 		}
 		properties[f.json] = schema
 		if f.required && !f.readOnly {
 			required = append(required, f.json)
 		}
+	}
+	// A computed field can be of any type, so only its name is known.
+	for _, name := range computed {
+		properties[name] = object{"readOnly": true}
 	}
 	out := object{"type": "object", "properties": properties}
 	if len(required) > 0 {
