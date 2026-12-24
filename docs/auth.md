@@ -170,6 +170,8 @@ type Permission func(c *gin.Context, action Action) error
 | `gorf.IsAuthenticated` | Signed-in users |
 | `gorf.IsAuthenticatedOrReadOnly` | Everyone to read, signed-in users to change |
 | `admin.IsStaff` | Users whose `IsStaff()` says yes |
+| `gorf.ModelPermissions("todo")` | Users who hold `view_todo`, `add_todo`, `change_todo` or `delete_todo`, whichever the action needs |
+| `gorf.HasPerm("publish_todo")` | Users who hold that one permission |
 
 On a ViewSet:
 
@@ -200,3 +202,110 @@ func IsEditor(c *gin.Context, action gorf.Action) error {
 	return gorf.Forbidden("only editors may change this")
 }
 ```
+
+## Groups and permissions
+
+For deciding who may do what by name, as Django does, the
+[users app](#local-users) gives every user permissions and groups.
+
+A permission is a name. Each model has four, named as Django names them:
+`view_todo`, `add_todo`, `change_todo` and `delete_todo`. A group is a set
+of permissions with a name, such as "editors": a role. A user holds the
+permissions given to them alone and those of every group they are in.
+
+| On a user | Means |
+| --- | --- |
+| `Active` | May sign in at all. Without it nothing else counts |
+| `Staff` | May sign in to the admin |
+| `Superuser` | Holds every permission |
+| `Groups` | The groups they are in, by name |
+| `Permissions` | Permissions of their own, on top of the groups' |
+
+`gorf.ModelPermissions` guards a resource with them, like Django REST
+framework's `DjangoModelPermissions`:
+
+```go
+&gorf.ViewSet[Todo]{
+	Repo:        repo,
+	Permissions: []gorf.Permission{gorf.ModelPermissions("todo")},
+}
+```
+
+Listing and retrieving then need `view_todo`, creating `add_todo`,
+updating `change_todo` and deleting `delete_todo`. Someone not signed in
+gets a 401, and someone without the permission a 403 that names it.
+
+A permission need not belong to a model. Make up a name, give it to a
+group, and ask for it:
+
+```go
+r.POST("/todos/:id/publish", gorf.Require(gorf.ActionUpdate, gorf.HasPerm("publish_todo")), publish)
+```
+
+In your own code, ask the user:
+
+```go
+if user, ok := gorf.CurrentUser(c); ok {
+	if holder, ok := user.(gorf.PermissionHolder); ok && holder.HasPerm("change_todo") {
+		// ...
+	}
+}
+```
+
+Groups are made and filled [in the admin](admin.md#groups-and-permissions),
+from the [command line](cli.md#gorf-creategroup), or in Go:
+
+```go
+users.CreateGroup(ctx, "editors", "view_todo", "add_todo", "change_todo")
+users.AddToGroup(ctx, "maria@example.com", "editors")
+```
+
+A change holds from the next request on: what a user may do is read from
+the database each time, not from their token, so nobody has to sign in
+again and a permission taken away is gone at once.
+
+Two things differ from Django. The names carry no app label (`view_todo`,
+not `todos.view_todo`), and they are not rows in a table of their own: a
+group simply lists the names it gives.
+
+### Users who sign in somewhere else
+
+Who someone is and what they may do are separate questions. A provider
+such as Cognito or Google answers the first; the second is still answered
+here. `Accept` gives everyone who signs in with a provider's tokens a user
+in your database, so that groups and permissions work for them exactly as
+for users with a password:
+
+```go
+google, err := oidc.New(ctx, "https://accounts.google.com", clientID)
+// ...
+users.Accept(google, local.External{})
+
+gorf.Settings{Authenticators: []gorf.Authenticator{tokens, google}}
+```
+
+The first time someone signs in, a user is made for them, known by the
+token's issuer and subject. It has no password, is not staff and is in no
+group until someone says otherwise in the admin. From then on:
+
+- Making the user inactive here shuts them out, whatever the provider says.
+- They are never joined to an existing user who has the same email. If
+  they were, signing up at a provider with someone else's address would
+  be a way into that person's account.
+- With both authenticators in the settings, people with a password and
+  people from the provider use the same API side by side.
+
+A provider that says which groups a user is in can keep them in step. Name
+the claim, and at each request the user is put in the groups here that
+have those names and taken out of the others:
+
+```go
+cognitoTokens, err := cognito.NewJWT(ctx, region, userPool, clientID)
+// ...
+users.Accept(cognitoTokens, local.External{GroupsClaim: "cognito:groups"})
+```
+
+Only groups that already exist here are used; what each may do is still
+decided here. Leave `GroupsClaim` out to manage the groups in the admin
+instead. Use one or the other: with the claim set, a change made by hand
+lasts until that user's next request.

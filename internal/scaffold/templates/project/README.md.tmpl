@@ -18,6 +18,9 @@ change a password with `gorf changepassword <email>`.
 Add an app with `gorf app <name>`, then list it in `newProject` in
 `project.go` and register its models with the admin there.
 
+Groups and permissions are managed in the admin. `ADMIN=off` leaves the
+admin out, for where it should not be reachable.
+
 Before the project is used for real, set `SECRET` to a long random value
 that is kept out of the repository; it signs the users' tokens.
 

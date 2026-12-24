@@ -1,6 +1,8 @@
 package main
 
 import (
+	"os"
+
 	"github.com/go-gorf/gorf"
 	"github.com/go-gorf/gorf/admin"
 	"github.com/go-gorf/gorf/auth"
@@ -31,12 +33,15 @@ func newProject(db *gorm.DB, secret []byte, addr string) (*gorf.Project, *local.
 		return nil, nil, err
 	}
 
-	// The admin, at /admin, is for staff users.
-	site := admin.New(admin.Options{Title: "{{.Name}} admin", Login: users.Login})
-	admin.Register(site, {{.Package}}App.Repo)
-	admin.Register(site, users.Repo, admin.ModelOptions{
-		ListFields: []string{"id", "email", "name", "staff", "superuser", "active"},
+	// The admin, at /admin, is for staff, who see the models their
+	// permissions allow. ADMIN=off leaves it out altogether.
+	site := admin.New(admin.Options{
+		Title:    "{{.Name}} admin",
+		Login:    users.Login,
+		Disabled: os.Getenv("ADMIN") == "off",
 	})
+	admin.Register(site, {{.Package}}App.Repo)
+	users.Admin(site) // the users and their groups
 
 	project, err := gorf.New(gorf.Settings{
 		Title:          "{{.Name}}",

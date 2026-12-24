@@ -13,13 +13,17 @@ interface Props {
 
 // What a form holds for a field while it is edited: text for everything
 // but a checkbox, so that a half-typed number is not lost.
-type Draft = Record<string, string | boolean>;
+// A field with choices that is a list holds the chosen ones.
+type Value = string | boolean | string[];
+type Draft = Record<string, Value>;
 
-function draftOf(fields: Field[], row: Row): Draft {
+function draftOf(fields: Field[], row: Row, choices: Record<string, string[]> = {}): Draft {
   const draft: Draft = {};
   for (const field of fields) {
     const value = row[field.name];
     if (field.type === "boolean") draft[field.name] = Boolean(value);
+    else if (field.type === "array" && choices[field.name])
+      draft[field.name] = Array.isArray(value) ? value.map(String) : [];
     else if (field.type === "array" || field.type === "object")
       draft[field.name] = value === undefined || value === null ? "" : JSON.stringify(value, null, 2);
     else draft[field.name] = value === undefined || value === null ? "" : String(value);
@@ -28,7 +32,8 @@ function draftOf(fields: Field[], row: Row): Draft {
 }
 
 /** Reads a field back from the form as the API wants it. */
-function valueOf(field: Field, draft: string | boolean): unknown {
+function valueOf(field: Field, draft: Value): unknown {
+  if (Array.isArray(draft)) return draft;
   if (field.type === "boolean") return Boolean(draft);
   const text = String(draft);
   if (field.type === "integer" || field.type === "number") {
@@ -46,7 +51,10 @@ export function ModelForm({ model, id, say, onSessionEnded }: Props) {
   const editable = model.fields.filter((f) => !f.read_only);
   const fixed = model.fields.filter((f) => f.read_only);
   const [row, setRow] = useState<Row | null>(id === null ? {} : null);
-  const [draft, setDraft] = useState<Draft>(() => draftOf(editable, {}));
+  const choices = model.choices ?? {};
+  const mayChange = id === null ? model.can?.add !== false : model.can?.change !== false;
+  const mayDelete = model.can?.delete !== false;
+  const [draft, setDraft] = useState<Draft>(() => draftOf(editable, {}, choices));
   const [problems, setProblems] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -60,7 +68,7 @@ export function ModelForm({ model, id, say, onSessionEnded }: Props) {
       .then((result) => {
         if (!current) return;
         setRow(result);
-        setDraft(draftOf(model.fields.filter((f) => !f.read_only), result));
+        setDraft(draftOf(model.fields.filter((f) => !f.read_only), result, model.choices ?? {}));
       })
       .catch((err) => {
         if (!current) return;
@@ -116,7 +124,7 @@ export function ModelForm({ model, id, say, onSessionEnded }: Props) {
     }
   }
 
-  const set = (name: string, value: string | boolean) => setDraft((d) => ({ ...d, [name]: value }));
+  const set = (name: string, value: Value) => setDraft((d) => ({ ...d, [name]: value }));
 
   return (
     <>
@@ -146,18 +154,22 @@ export function ModelForm({ model, id, say, onSessionEnded }: Props) {
                 field={field}
                 value={draft[field.name]}
                 problem={problems[field.name]}
+                choices={choices[field.name]}
+                disabled={!mayChange}
                 onChange={(value) => set(field.name, value)}
               />
             ))}
             <div className="actions">
-              <button className="primary" disabled={busy}>
-                {busy ? "Saving…" : "Save"}
-              </button>
+              {mayChange && (
+                <button className="primary" disabled={busy}>
+                  {busy ? "Saving…" : "Save"}
+                </button>
+              )}
               <a className="button" href={href(model.slug)}>
-                Cancel
+                {mayChange ? "Cancel" : "Back"}
               </a>
               <span className="spacer" />
-              {id !== null && (
+              {id !== null && mayDelete && (
                 <button type="button" className="danger" disabled={busy} onClick={() => setConfirming(true)}>
                   Delete
                 </button>
@@ -206,22 +218,72 @@ export function ModelForm({ model, id, say, onSessionEnded }: Props) {
 
 interface InputProps {
   field: Field;
-  value: string | boolean;
+  value: Value;
   problem?: string;
-  onChange: (value: string | boolean) => void;
+  choices?: string[];
+  disabled?: boolean;
+  onChange: (value: Value) => void;
 }
 
 // One field of the form, drawn by its type.
-function FieldInput({ field, value, problem, onChange }: InputProps) {
+function FieldInput({ field, value, problem, choices, disabled, onChange }: InputProps) {
   const id = "field-" + field.name;
   const name = label(field.name);
   const described = problem ? id + "-problem" : undefined;
+
+  // A list with a fixed set of values: boxes to tick.
+  if (Array.isArray(value)) {
+    const offered = [...new Set([...(choices ?? []), ...value])];
+    const toggle = (choice: string, on: boolean) =>
+      onChange(on ? [...value, choice] : value.filter((v) => v !== choice));
+    return (
+      <fieldset className="field choices" disabled={disabled}>
+        <legend>
+          {name} <span className="required">{value.length} chosen</span>
+        </legend>
+        {offered.length === 0 && <p className="hint">There are none to choose from yet.</p>}
+        <div className="choice-grid">
+          {offered.map((choice) => (
+            <label key={choice} className="choice">
+              <input type="checkbox" checked={value.includes(choice)} onChange={(e) => toggle(choice, e.target.checked)} />
+              <span>{choice}</span>
+            </label>
+          ))}
+        </div>
+        {problem && (
+          <p className="problem" id={described}>
+            {name} {problem}
+          </p>
+        )}
+      </fieldset>
+    );
+  }
+
+  // One value out of a fixed set: a menu.
+  if (choices && field.type === "string") {
+    return (
+      <div className="field">
+        <label htmlFor={id}>{name}</label>
+        <select id={id} value={String(value)} disabled={disabled} onChange={(e) => onChange(e.target.value)}>
+          {!field.required && <option value="">—</option>}
+          {[...new Set([...choices, ...(value ? [String(value)] : [])])].map((choice) => (
+            <option key={choice}>{choice}</option>
+          ))}
+        </select>
+        {problem && (
+          <p className="problem" id={described}>
+            {name} {problem}
+          </p>
+        )}
+      </div>
+    );
+  }
 
   if (field.type === "boolean") {
     return (
       <div className="field">
         <label className="switch" htmlFor={id}>
-          <input id={id} type="checkbox" checked={Boolean(value)} onChange={(e) => onChange(e.target.checked)} />
+          <input id={id} type="checkbox" checked={Boolean(value)} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
           <span className="track" aria-hidden="true" />
           <span>{name}</span>
         </label>
@@ -250,6 +312,7 @@ function FieldInput({ field, value, problem, onChange }: InputProps) {
           value={text}
           rows={structured ? 6 : 5}
           spellCheck={!structured}
+          disabled={disabled}
           className={structured ? "code" : undefined}
           aria-invalid={Boolean(problem)}
           aria-describedby={described}
@@ -260,6 +323,7 @@ function FieldInput({ field, value, problem, onChange }: InputProps) {
           id={id}
           type={numeric ? "number" : "text"}
           step={field.type === "integer" ? 1 : "any"}
+          disabled={disabled}
           value={text}
           aria-invalid={Boolean(problem)}
           aria-describedby={described}

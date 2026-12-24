@@ -6,8 +6,8 @@
 // Then open http://localhost:8080/docs for the API and
 // http://localhost:8080/admin for the admin. It reads three settings from
 // the environment, all optional: TODO_SECRET signs the tokens, TODO_API_KEY
-// lets a script in, and TODO_ADDR, such as "localhost:9000", says where
-// to listen.
+// lets a script in, TODO_ADDR, such as "localhost:9000", says where to
+// listen, and TODO_ADMIN=off leaves the admin out.
 package main
 
 import (
@@ -30,12 +30,14 @@ func main() {
 		Secret: auth.SecretOr(os.Getenv("TODO_SECRET")),
 		APIKey: os.Getenv("TODO_API_KEY"),
 		Addr:   os.Getenv("TODO_ADDR"),
+		// TODO_ADMIN=off leaves the admin out.
+		AdminOff: os.Getenv("TODO_ADMIN") == "off",
 	})
 	if err != nil {
 		log.Fatal(err)
 	}
 
-	// `gorf createuser`, `gorf createsuperuser` and `gorf changepassword`
+	// `gorf createuser`, `gorf changepassword` and the other user commands
 	// end up here.
 	if done, err := users.Manage(context.Background(), os.Args[1:], os.Stdin, os.Stdout); done {
 		if err != nil {

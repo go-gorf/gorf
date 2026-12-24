@@ -1,8 +1,8 @@
 // Command {{.Name}} is a gorf project.
 //
-// It reads two settings from the environment, both optional: SECRET signs
-// the tokens of users who sign in, and ADDR, such as "localhost:9000",
-// says where to listen.
+// It reads three settings from the environment, all optional: SECRET signs
+// the tokens of users who sign in, ADDR, such as "localhost:9000", says
+// where to listen, and ADMIN=off leaves the admin out.
 package main
 
 import (
@@ -28,7 +28,7 @@ func main() {
 		log.Fatal(err)
 	}
 
-	// `gorf createuser`, `gorf createsuperuser` and `gorf changepassword`
+	// `gorf createuser`, `gorf changepassword` and the other user commands
 	// end up here.
 	if done, err := users.Manage(context.Background(), os.Args[1:], os.Stdin, os.Stdout); done {
 		if err != nil {

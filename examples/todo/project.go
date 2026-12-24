@@ -17,12 +17,14 @@ type config struct {
 	APIKey string
 	// Addr is where the project listens; ":8080" when empty.
 	Addr string
+	// AdminOff leaves the admin out, for where it should not be reachable.
+	AdminOff bool
 }
 
 // newProject puts the project together. A request is signed in by a token
 // from the users app or by an API key; the todos app serves the API; and
-// the admin manages the todos and the users, signing staff in with the
-// same users app.
+// the admin manages the todos, the users and their groups, signing staff
+// in with the same users app.
 func newProject(db *gorm.DB, cfg config) (*gorf.Project, *local.App, error) {
 	tokens, err := auth.NewHMAC(cfg.Secret)
 	if err != nil {
@@ -42,13 +44,15 @@ func newProject(db *gorm.DB, cfg config) (*gorf.Project, *local.App, error) {
 		return nil, nil, err
 	}
 
-	site := admin.New(admin.Options{Title: "Todo admin", Login: users.Login})
+	site := admin.New(admin.Options{
+		Title:    "Todo admin",
+		Login:    users.Login,
+		Disabled: cfg.AdminOff,
+	})
 	admin.Register(site, todoApp.Repo, admin.ModelOptions{
 		ListFields: []string{"id", "title", "done", "priority", "created_at"},
 	})
-	admin.Register(site, users.Repo, admin.ModelOptions{
-		ListFields: []string{"id", "email", "name", "staff", "superuser", "active"},
-	})
+	users.Admin(site) // the users and their groups
 
 	project, err := gorf.New(gorf.Settings{
 		Title:          "Todo API",

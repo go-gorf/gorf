@@ -1,0 +1,92 @@
+# Coming from Django
+
+gorf is written for people who know Django and Django REST framework and
+want the same way of working in Go. The ideas and, where they fit, the
+names are Django's. This page says where to find each thing.
+
+## Commands
+
+| Django | gorf |
+| --- | --- |
+| `django-admin startproject shop` | `gorf init shop` |
+| `manage.py startapp orders` | `gorf app orders` |
+| `manage.py runserver` | `gorf run` |
+| `manage.py createsuperuser` | `gorf createsuperuser tom@example.com` |
+| `manage.py changepassword` | `gorf changepassword tom@example.com` |
+| `manage.py test` | `go test ./...` |
+| `manage.py migrate` | Nothing to run: each app brings its tables up to date when the project starts |
+
+There are also `gorf createuser`, `gorf creategroup` and `gorf addtogroup`;
+see [The gorf command](cli.md).
+
+## Projects and apps
+
+| Django | gorf |
+| --- | --- |
+| A project | `gorf.New(settings, apps...)` in `project.go` |
+| `INSTALLED_APPS` | The apps given to `gorf.New` |
+| An app | A package with a type that has `Name`, `Setup` and `Routes` |
+| `urls.py` | The app's `Routes` method |
+| `settings.py` | `gorf.Settings`, and [settings of your own](apps.md#your-own-settings) read with `gorf.LoadEnv` |
+| `MIDDLEWARE` | `Settings.Middleware` |
+| `AUTHENTICATION_BACKENDS`, `DEFAULT_AUTHENTICATION_CLASSES` | `Settings.Authenticators` |
+
+## Models and the API
+
+| Django and REST framework | gorf |
+| --- | --- |
+| A model in `models.py` | A Go struct that embeds `gormi.Model` |
+| The ORM | [GORM](https://gorm.io), behind `gorf.Repository[T]` |
+| A `ModelSerializer` | The struct's own tags: `json` names a field, `binding:"required"` validates it, `gorf:"readonly"` keeps clients from setting it |
+| `ModelViewSet` | `gorf.ViewSet[T]` |
+| A router's `register` | `viewset.Register(r, "/todos")` |
+| `pagination_class`, `search_fields`, `ordering_fields`, `filterset_fields` | `PageSize`, `SearchFields`, `OrderFields`, `FilterFields` on the ViewSet |
+| `ValidationError`, `NotFound`, `PermissionDenied` | `gorf.Invalid`, `gorf.ErrNotFound`, `gorf.Forbidden` |
+| drf-spectacular | Built in: `/openapi.json` and `/docs` |
+
+## Users and permissions
+
+| Django | gorf |
+| --- | --- |
+| `django.contrib.auth` | The package `auth/local` |
+| `User` | `local.User` |
+| `is_active`, `is_staff`, `is_superuser` | `Active`, `Staff`, `Superuser` |
+| `Group` | `local.Group` |
+| `view_todo`, `add_todo`, `change_todo`, `delete_todo` | The same names |
+| `user.has_perm("todos.change_todo")` | `user.HasPerm("change_todo")` |
+| `permission_classes` | `ViewSet.Permissions` |
+| `AllowAny`, `IsAuthenticated`, `IsAuthenticatedOrReadOnly` | `gorf.AllowAny`, `gorf.IsAuthenticated`, `gorf.IsAuthenticatedOrReadOnly` |
+| `DjangoModelPermissions` | `gorf.ModelPermissions("todo")` |
+| `IsAdminUser` | `admin.IsStaff` |
+| `request.user` | `gorf.CurrentUser(c)` |
+| Sign-in with Google and the like (django-allauth) | `auth/oidc` and `auth/cognito`, with `users.Accept` to give those people a user here |
+
+## The admin
+
+| Django | gorf |
+| --- | --- |
+| `admin.site.register(Todo)` | `admin.Register(site, todoRepo)` |
+| A `ModelAdmin` | `admin.ModelOptions` |
+| `list_display`, `search_fields`, `list_per_page` | `ListFields`, `SearchFields`, `PageSize` |
+| `site_header` | `Options.Title` |
+| Users and groups in the admin | `users.Admin(site)` |
+| Staff see what their permissions allow | The same |
+
+## What is different
+
+- **No global state.** There is no settings module that everything
+  imports and no registry of apps. A project is a value; two can live in
+  one program, which is what makes tests simple.
+- **No migration files.** GORM adds missing tables and columns when the
+  project starts. It never drops or rewrites a column: for that, use a
+  migration tool of your choice.
+- **No templates and no sessions.** gorf serves an API. Users sign in for
+  a token and send it with each request.
+- **Permissions have no app label**: `view_todo`, not `todos.view_todo`.
+  And they are not rows of their own; a group lists the names it gives.
+- **Types instead of serializers.** What a serializer class would say is
+  said by the struct and its tags, and checked by the compiler.
+- **The admin is a React app** compiled into your program. It has lists,
+  search, sorting, forms, groups and permissions. It does not yet have
+  Django's filters in the sidebar, actions on many rows at once, inlines
+  or a history of changes.

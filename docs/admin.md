@@ -74,6 +74,61 @@ A user type without that method is never staff. `local.User` has it, and
 an `auth.TokenUser` is staff when its token has the claim `"staff": true`.
 To decide another way, set `Options.Permissions`.
 
+Being staff opens the door, as in Django; what someone sees inside is
+down to their permissions. A model is shown to those who hold its `view_`
+permission, and the New, Save and Delete buttons to those who hold `add_`,
+`change_` and `delete_`. The API refuses the same things, so hiding a
+button is never what keeps someone out. A superuser holds every
+permission. Users of a type that has no permissions, such as
+`auth.TokenUser`, may do everything once they are let in.
+
+## Groups and permissions
+
+`users.Admin(site)` registers the users and their groups, in place of
+registering `users.Repo` yourself:
+
+```go
+site := admin.New(admin.Options{Login: users.Login})
+admin.Register(site, todoRepo)
+users.Admin(site)
+```
+
+A group's page then has a box to tick for every permission of every
+registered model, and a user's page has the same, with their groups above:
+
+![A user's page in the admin, with groups and permissions to tick](img/admin-user-light.png#only-light)
+![A user's page in the admin, with groups and permissions to tick](img/admin-user-dark.png#only-dark)
+
+So a role is made by adding a group, ticking what it may do and ticking
+the group on its users. [Groups and permissions](auth.md#groups-and-permissions)
+has the rules.
+
+Whoever may change users may make one a superuser, themselves included,
+just as in Django: give `change_user` and `change_group` only to people
+you would trust with everything.
+
+The admin sets no password. A user added there signs in after
+[`gorf changepassword`](cli.md#gorf-changepassword), or through an outside
+provider.
+
+## Switching it off
+
+Where a project runs live, the admin may be something to leave out: on
+the machines that face the internet, say, while one behind a VPN keeps it.
+`Disabled` does that from a setting:
+
+```go
+admin.New(admin.Options{
+	Login:    users.Login,
+	Disabled: os.Getenv("ADMIN") == "off",
+})
+```
+
+A disabled admin has no pages, no API and no login: every address under
+its path is a 404, as if it had never been added. The rest of the project
+is untouched, and nothing else in the code has to change. A project from
+`gorf init` reads `ADMIN=off` this way already.
+
 The page itself holds no data; everything it shows comes from its API at
 `/admin/api`, which the permissions guard and which is left out of the
 project's OpenAPI document.
@@ -86,6 +141,7 @@ project's OpenAPI document.
 | `Path` | Where the site is served; `/admin` unless set |
 | `Login` | Signs in with a username and password; without it the page asks for a token |
 | `Permissions` | Who may use it; staff unless set |
+| `Disabled` | Leaves the whole site out |
 
 | `admin.ModelOptions` | |
 | --- | --- |
@@ -93,6 +149,8 @@ project's OpenAPI document.
 | `ListFields` | The columns of the list; the first plain fields unless set |
 | `SearchFields` | What the search box looks through; the text fields unless set |
 | `PageSize` | Objects on a page of the list; 25 unless set |
+| `Permission` | The model's name in permissions; its name in lower case unless set |
+| `Choices` | A fixed set of values for a field: boxes to tick for a list, a menu for a text |
 
 ## Working on the pages
 

@@ -17,6 +17,10 @@ export interface Model {
   search: boolean;
   sortable: string[];
   list: string[];
+  /** The values a field can be given, for fields with a fixed set. */
+  choices?: Record<string, string[]>;
+  /** What this user may do with the model. */
+  can?: { add: boolean; change: boolean; delete: boolean };
 }
 
 export interface Site {

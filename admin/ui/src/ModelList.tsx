@@ -63,9 +63,11 @@ export function ModelList({ model, query, onSessionEnded }: Props) {
           <h1>{model.name}</h1>
           <p className="muted">{page ? plural(page.count, "object") : " "}</p>
         </div>
-        <a className="button primary" href={href(model.slug, "new")}>
-          New {model.name}
-        </a>
+        {model.can?.add !== false && (
+          <a className="button primary" href={href(model.slug, "new")}>
+            New {model.name}
+          </a>
+        )}
       </header>
 
       {model.search && (

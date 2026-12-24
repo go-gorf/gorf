@@ -91,6 +91,11 @@ func TestTheExampleProject(t *testing.T) {
 		t.Fatalf("the admin's users: got %d %v", status, people)
 	}
 
+	// The admin has the groups too.
+	if status, groups := do("GET", "/admin/api/group", "", "Authorization", staff); status != http.StatusOK || groups["count"] != float64(0) {
+		t.Fatalf("the admin's groups: got %d %v", status, groups)
+	}
+
 	if status, doc := do("GET", "/openapi.json", ""); status != http.StatusOK || doc["info"].(map[string]any)["title"] != "Todo API" {
 		t.Fatalf("the OpenAPI document: got %d", status)
 	}

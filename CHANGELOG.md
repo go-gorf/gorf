@@ -6,6 +6,27 @@ Notable changes to gorf. The format follows
 
 ## Unreleased
 
+- Groups and permissions in Django's manner. Users hold permissions named
+  `view_todo`, `add_todo`, `change_todo` and `delete_todo`, their own and
+  those of their groups; `gorf.ModelPermissions`, `gorf.HasPerm` and
+  `gorf.PermissionHolder` ask for them.
+- `users.Accept` gives everyone who signs in through an outside provider a
+  user in the project's database, so groups and permissions work for them
+  too, and can follow the provider's own groups.
+- The admin shows each member of staff the models and buttons their
+  permissions allow, and manages groups, with boxes to tick for
+  permissions. `users.Admin(site)` registers users and groups.
+  `admin.ModelOptions.Choices` gives any field a fixed set of values.
+- `admin.Options.Disabled` leaves the admin out.
+- `gorf creategroup` and `gorf addtogroup`.
+- Changed: when one authenticator refuses a request the next is still
+  asked, so that two kinds of bearer token can be used side by side. A
+  request all of them refuse is a 401 as before.
+- Changed: `local.User` has `Groups`, `Permissions` and `Subject`. Staff
+  who are not superusers now need permissions to see anything in the
+  admin.
+- The admin is built with Vite 8 and TypeScript 7.
+
 ## 0.1.0
 
 The first release.

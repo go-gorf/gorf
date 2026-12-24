@@ -9,6 +9,7 @@ copyright: Copyright &copy; 2023 to 2026 Tom Victor
 nav:
   - Home: index.md
   - Tutorial: tutorial.md
+  - Coming from Django: django.md
   - Guide:
       - Projects and apps: apps.md
       - ViewSets: viewsets.md

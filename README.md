@@ -63,10 +63,10 @@ have, `go get github.com/go-gorf/gorf`.
 
 | Package | What it does |
 | --- | --- |
-| `gorf` | Projects, apps, `ViewSet[T]`, permissions, errors, the OpenAPI document |
+| `gorf` | Projects, apps, `ViewSet[T]`, permissions by name, errors, the OpenAPI document |
 | `gorf/gormi` | Stores models with [GORM](https://gorm.io), in any database it has a driver for |
 | `gorf/auth` | Signs requests in by their JWT, with a shared secret or published keys (JWKS) |
-| `gorf/auth/local` | Users kept in the project's database, with a login |
+| `gorf/auth/local` | Users, groups and permissions kept in the project's database, with a login |
 | `gorf/auth/oidc` | Sign-in with any OpenID Connect provider |
 | `gorf/auth/cognito` | A login app and JWT settings for Amazon Cognito |
 | `gorf/admin` | An admin site: pages to manage every model you register |
@@ -115,7 +115,16 @@ light or dark:
   <img src="docs/img/admin-list-light.png" alt="The admin's list of todos">
 </picture>
 
-## Signing in
+The admin can be left out where a project runs live, with one option:
+`admin.Options{Disabled: os.Getenv("ADMIN") == "off"}`.
+
+## Sign-in, groups and permissions
+
+Who someone is and what they may do are kept apart, so either can change
+without the other.
+
+**Signing in** is done by authenticators, and a project can have several
+side by side:
 
 | | |
 | --- | --- |
@@ -123,6 +132,65 @@ light or dark:
 | `auth/oidc` | Google, Auth0, Keycloak, Okta, Entra: any OpenID Connect provider |
 | `auth/cognito` | Amazon Cognito, with a login route |
 | Your own | Any type with an `Authenticate` method; [an API key in 40 lines](examples/todo/apikey.go) |
+
+**Permissions** are Django's: every model has `view_`, `add_`, `change_`
+and `delete_` permissions, groups collect them into roles, and a superuser
+holds them all.
+
+```go
+&gorf.ViewSet[Todo]{
+	Repo:        repo,
+	Permissions: []gorf.Permission{gorf.ModelPermissions("todo")},
+}
+```
+
+They work the same for people who sign in elsewhere. One line gives
+everyone arriving from a provider a user in your database, to put in
+groups like any other, and can follow the provider's own groups:
+
+```go
+users.Accept(cognitoTokens, local.External{GroupsClaim: "cognito:groups"})
+```
+
+Roles are made in the admin: add a group, tick what it may do, tick the
+group on its users. Staff see only the models, and the buttons, their
+permissions allow.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/admin-user-dark.png">
+  <img src="docs/img/admin-user-light.png" alt="A user's page in the admin, with groups and permissions to tick">
+</picture>
+
+Or from the command line:
+
+```bash
+gorf createsuperuser tom@example.com
+gorf creategroup editors view_todo add_todo change_todo
+gorf createuser maria@example.com --staff
+gorf addtogroup maria@example.com editors
+```
+
+More in [Authentication and permissions](https://go-gorf.github.io/gorf/auth/).
+
+## Coming from Django
+
+gorf is written for people who know Django and Django REST framework and
+want the same way of working in Go. The names are kept wherever they fit:
+
+| Django | gorf |
+| --- | --- |
+| `startproject`, `startapp`, `runserver` | `gorf init`, `gorf app`, `gorf run` |
+| `createsuperuser`, `changepassword` | `gorf createsuperuser`, `gorf changepassword` |
+| `INSTALLED_APPS` | The apps given to `gorf.New` |
+| `ModelViewSet` | `gorf.ViewSet[T]` |
+| `permission_classes` | `ViewSet.Permissions` |
+| `IsAuthenticated`, `DjangoModelPermissions` | `gorf.IsAuthenticated`, `gorf.ModelPermissions` |
+| `is_staff`, `is_superuser`, `is_active` | `Staff`, `Superuser`, `Active` |
+| `Group`, `user.has_perm()` | `local.Group`, `user.HasPerm()` |
+| `admin.site.register` | `admin.Register` |
+
+[The whole list](https://go-gorf.github.io/gorf/django/), with what is
+different.
 
 ## Documentation
 

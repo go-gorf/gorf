@@ -18,7 +18,7 @@ func newRoot() *cobra.Command {
 		SilenceUsage:  true,
 		SilenceErrors: true,
 	}
-	root.AddCommand(newInit(), newApp(), newRun(), newCreateUser(), newCreateSuperuser(), newChangePassword())
+	root.AddCommand(newInit(), newApp(), newRun(), newCreateUser(), newCreateSuperuser(), newChangePassword(), newCreateGroup(), newAddToGroup())
 	return root
 }
 
@@ -132,6 +132,26 @@ func newChangePassword() *cobra.Command {
 		Example:            `  gorf changepassword maria@example.com`,
 		DisableFlagParsing: true,
 		RunE:               projectCommand("changepassword"),
+	}
+}
+
+func newCreateGroup() *cobra.Command {
+	return &cobra.Command{
+		Use:                "creategroup <name> [permission ...]",
+		Short:              "Add a group, with permissions, to the project in the current directory",
+		Example:            `  gorf creategroup editors view_note add_note change_note`,
+		DisableFlagParsing: true,
+		RunE:               projectCommand("creategroup"),
+	}
+}
+
+func newAddToGroup() *cobra.Command {
+	return &cobra.Command{
+		Use:                "addtogroup <email> <group>",
+		Short:              "Put a user of the project in the current directory in a group",
+		Example:            `  gorf addtogroup maria@example.com editors`,
+		DisableFlagParsing: true,
+		RunE:               projectCommand("addtogroup"),
 	}
 }
 

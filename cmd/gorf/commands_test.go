@@ -55,7 +55,7 @@ func TestUserCommandsAreOffered(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"createuser", "createsuperuser", "changepassword"} {
+	for _, name := range []string{"createuser", "createsuperuser", "changepassword", "creategroup", "addtogroup"} {
 		if !strings.Contains(out, name) {
 			t.Errorf("the help does not list %s:\n%s", name, out)
 		}

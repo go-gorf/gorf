@@ -67,14 +67,33 @@ gorf changepassword maria@example.com
 Gives a user a new password, for one who has forgotten theirs or was
 added in the admin, which sets none.
 
-None of them takes the password as an argument, where the shell's history
+## gorf creategroup
+
+```bash
+gorf creategroup editors view_note add_note change_note
+```
+
+Adds a group with those [permissions](auth.md#groups-and-permissions). A
+group can also be made, and changed, in the admin.
+
+## gorf addtogroup
+
+```bash
+gorf addtogroup maria@example.com editors
+```
+
+Puts a user in a group.
+
+## Passwords and where the commands run
+
+None of the commands takes a password as an argument, where the shell's history
 would keep it. A script pipes it in as one line:
 
 ```bash
 printf '%s\n' "$PASSWORD" | gorf createuser ci@example.com
 ```
 
-All three run the project itself (`go run . createuser ...`), since only the
+All of the user and group commands run the project itself (`go run . createuser ...`), since only the
 project knows its database; the [users app](auth.md#local-users) does the
 work, through the `users.Manage` call in `main.go`. On a server, where
 there is no Go, the project's own program takes the same commands:
