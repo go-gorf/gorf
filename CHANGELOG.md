@@ -6,6 +6,8 @@ Notable changes to gorf. The format follows
 
 ## Unreleased
 
+## 0.5.0
+
 - A way past the stores for those who want the database itself. A GORM
   repository gives its `*gorm.DB` with `DB(ctx)`, and `With(scopes...)`
   returns a repository over a query of your own, a join, a preload, a
