@@ -21,8 +21,15 @@ A rewrite. See [Migrating from v0.0.x](https://go-gorf.github.io/gorf/migrating/
   `gorf.Permission`, `gorf.IsAuthenticated`, `gorf.IsAuthenticatedOrReadOnly`.
 - `auth.JWT`, for tokens signed with a shared secret or with keys published
   as a JWKS.
-- `admin`: pages to manage every registered model.
-- `gorf init`, `gorf app` and `gorf run`, with the templates built in.
+- `auth/local`: users kept in the project's database with hashed
+  passwords, a login, and a route to change one's password.
+- `auth/oidc`: sign-in with any OpenID Connect provider; `auth/cognito`
+  is built on it.
+- `admin`: pages to manage every registered model, with a sign-in page.
+  A React app that is compiled into the program.
+- `gorf init`, `gorf app` and `gorf run`, with the templates built in. A
+  new project has users, the admin and a first test.
+- A logo.
 - A guide at https://go-gorf.github.io/gorf/.
 
 ### Changed

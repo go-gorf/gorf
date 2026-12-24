@@ -26,6 +26,8 @@ exclude_docs: |
 
 theme:
   name: material
+  logo: img/logo.svg
+  favicon: img/logo.svg
   features:
     - navigation.sections
     - navigation.top

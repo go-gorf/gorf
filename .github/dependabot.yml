@@ -18,3 +18,10 @@ updates:
     directory: /docs
     schedule:
       interval: monthly
+  - package-ecosystem: npm
+    directory: /admin/ui
+    schedule:
+      interval: monthly
+    groups:
+      admin:
+        patterns: ["*"]

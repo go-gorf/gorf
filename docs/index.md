@@ -22,9 +22,11 @@ filtering, search, ordering and an OpenAPI document.
   end to end: no `interface{}` and no code generation.
 - **Validation where the model is.** Struct tags say what is required and
   what clients may not set; mistakes come back by field.
-- **Authentication and permissions.** JWT out of the box, and one line to
-  say who may do what.
+- **Authentication and permissions.** Users in your own database, or at
+  Google, Auth0, Keycloak or Cognito, or an authenticator of your own; and
+  one line to say who may do what.
 - **An admin.** Register a model and manage its objects from the browser.
+  It is compiled into your program: nothing else to deploy.
 - **OpenAPI.** `/openapi.json` describes the API and `/docs` lets you try it.
 - **Any store.** GORM is supported out of the box; anything else fits
   behind a five-method interface.
@@ -39,4 +41,4 @@ gorf init shop
 cd shop && gorf run
 ```
 
-Then open <http://localhost:8080/docs>, or go through the [tutorial](tutorial.md).
+Then open <http://localhost:8080/docs> and <http://localhost:8080/admin>, or go through the [tutorial](tutorial.md).

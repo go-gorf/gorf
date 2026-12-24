@@ -1,4 +1,9 @@
-# Gorf
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/img/logo-dark.svg">
+    <img src="docs/img/logo-light.svg" alt="gorf" width="190">
+  </picture>
+</p>
 
 [![CI](https://github.com/go-gorf/gorf/actions/workflows/ci.yml/badge.svg)](https://github.com/go-gorf/gorf/actions/workflows/ci.yml)
 [![Go Reference](https://pkg.go.dev/badge/github.com/go-gorf/gorf.svg)](https://pkg.go.dev/github.com/go-gorf/gorf)
@@ -61,6 +66,8 @@ have, `go get github.com/go-gorf/gorf`.
 | `gorf` | Projects, apps, `ViewSet[T]`, permissions, errors, the OpenAPI document |
 | `gorf/gormi` | Stores models with [GORM](https://gorm.io), in any database it has a driver for |
 | `gorf/auth` | Signs requests in by their JWT, with a shared secret or published keys (JWKS) |
+| `gorf/auth/local` | Users kept in the project's database, with a login |
+| `gorf/auth/oidc` | Sign-in with any OpenID Connect provider |
 | `gorf/auth/cognito` | A login app and JWT settings for Amazon Cognito |
 | `gorf/admin` | An admin site: pages to manage every model you register |
 | `gorf/cmd/gorf` | The command that writes new projects and apps |
@@ -83,13 +90,29 @@ commit all three. The tests fail if an image is not of the file as it stands.
 
 ## The admin
 
+Every project gets an admin: register a model and manage its objects from
+the browser. It is a React app compiled into your program, so there is
+nothing else to deploy.
+
 ```go
-site := admin.New(admin.Options{})
+site := admin.New(admin.Options{Login: users.Login})
 admin.Register(site, todoRepo)
-project, err := gorf.New(settings, todosApp, site)
+project, err := gorf.New(settings, users, todosApp, site)
 ```
 
-![The admin's list of todos](docs/img/admin.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/admin-list-dark.png">
+  <img src="docs/img/admin-list-light.png" alt="The admin's list of todos">
+</picture>
+
+## Signing in
+
+| | |
+| --- | --- |
+| `auth/local` | Users in your own database with hashed passwords, as in Django |
+| `auth/oidc` | Google, Auth0, Keycloak, Okta, Entra: any OpenID Connect provider |
+| `auth/cognito` | Amazon Cognito, with a login route |
+| Your own | Any type with an `Authenticate` method; [an API key in 40 lines](examples/todo/apikey.go) |
 
 ## Documentation
 

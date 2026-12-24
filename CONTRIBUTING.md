@@ -41,6 +41,15 @@ The guide is in `docs/`, built with [Zensical](https://zensical.org), which read
 `examples/todo`, which is built and tested, so change the example and the
 guide follows. `just docs-serve` shows the site while you write.
 
+## The admin's pages
+
+The admin's front end is a React app in `admin/ui` (TypeScript, Vite).
+`just admin` builds it into `admin/dist`, which Go embeds and which is
+committed, because installing a Go module runs no build. Commit the
+source and the build together; CI builds the pages again and fails if
+they differ. `just admin-dev` serves them with hot reload against
+`just example`.
+
 ## The architecture diagram
 
 `docs/img/architecture-light.svg` and `architecture-dark.svg` are exported

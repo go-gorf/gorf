@@ -49,11 +49,13 @@ REST resource.
 --8<-- "examples/todo/project.go"
 ```
 
-`gorf.New` takes the settings and the apps. The authenticator reads the
-token of each request; `userOf` says who that is.
+`gorf.New` takes the settings and the apps. Users are kept by the
+[`local`](auth.md#local-users) app, whose tokens the authenticator reads;
+a script can use an [API key](auth.md#your-own-authenticator) instead; and
+the [admin](admin.md) manages both models.
 
 ```go title="main.go"
---8<-- "examples/todo/main.go:9:"
+--8<-- "examples/todo/main.go:11:"
 ```
 
 ## 5. Try it
@@ -62,7 +64,8 @@ token of each request; `userOf` says who that is.
 go run .
 ```
 
-The program prints a token to try things with. Reading is open to anyone:
+The first run makes a staff user, `admin@example.com`, and prints its
+password. Reading is open to anyone:
 
 ```bash
 curl localhost:8080/api/todos
@@ -72,7 +75,12 @@ curl localhost:8080/api/todos
 {"count": 0, "next": null, "previous": null, "results": []}
 ```
 
-Creating needs the token:
+Changing needs a user, so sign in for a token:
+
+```bash
+curl -X POST localhost:8080/auth/login \
+  -d '{"email": "admin@example.com", "password": "<the printed password>"}'
+```
 
 ```bash
 curl -X POST localhost:8080/api/todos \
@@ -98,5 +106,5 @@ curl 'localhost:8080/api/todos?done=false&search=docs&ordering=-priority&page_si
 ```
 
 Open <http://localhost:8080/docs> for the whole API, and
-<http://localhost:8080/admin> for the [admin](admin.md): paste the token to
-sign in.
+<http://localhost:8080/admin> for the [admin](admin.md): sign in with the
+same email and password.

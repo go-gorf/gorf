@@ -38,6 +38,18 @@ diagram:
     "{{drawio}}" --export --format svg --embed-diagram --transparent --border 16 --embed-svg-fonts false --theme dark --output docs/img/architecture-dark.svg docs/architecture.drawio
     go test ./internal/diagram
 
+# Build the admin's pages from admin/ui into admin/dist, which is committed (needs Node).
+admin:
+    cd admin/ui && npm ci && npm run build
+
+# Serve the admin's pages with hot reload, against a project on localhost:8080 (`just example`).
+admin-dev:
+    cd admin/ui && npm install && npm run dev
+
+# Fail if admin/dist is not what admin/ui builds to.
+admin-check: admin
+    @test -z "$(git status --porcelain admin/dist)" || (git status --short admin/dist && echo "admin/dist is not what admin/ui builds to; commit it" && exit 1)
+
 # Run the example project.
 example:
     go run ./examples/todo
