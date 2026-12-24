@@ -37,6 +37,9 @@ type User struct {
 	Name  string `json:"name"`
 	// Staff may use the admin.
 	Staff bool `json:"staff"`
+	// Superuser is for whoever runs the project: a superuser is staff and
+	// is to be allowed everything, whatever else is decided about users.
+	Superuser bool `json:"superuser"`
 	// Active is false for an account that may no longer sign in. Its
 	// tokens stop working at once.
 	Active bool `json:"active"`
@@ -48,7 +51,10 @@ type User struct {
 func (u *User) ID() string { return strconv.FormatUint(uint64(u.Model.ID), 10) }
 
 // IsStaff implements admin.Staff.
-func (u *User) IsStaff() bool { return u.Staff && u.Active }
+func (u *User) IsStaff() bool { return (u.Staff || u.Superuser) && u.Active }
+
+// IsSuperuser reports whether the user is an active superuser.
+func (u *User) IsSuperuser() bool { return u.Superuser && u.Active }
 
 // TableName keeps the table's name apart from an app's own "users".
 func (User) TableName() string { return "gorf_users" }
@@ -272,7 +278,7 @@ func (a *App) SetPassword(ctx context.Context, email, password string) error {
 }
 
 // EnsureAdmin makes the first user of a new project: if there are no
-// users yet, it adds a staff user with that email and a password it makes
+// users yet, it adds a superuser with that email and a password it makes
 // up, and returns the password so that it can be shown once. When there
 // are users already it does nothing and the password is empty.
 func (a *App) EnsureAdmin(ctx context.Context, email string) (password string, err error) {
@@ -285,7 +291,12 @@ func (a *App) EnsureAdmin(ctx context.Context, email string) (password string, e
 		return "", err
 	}
 	password = base64.RawURLEncoding.EncodeToString(random)
-	if _, err := a.CreateUser(ctx, email, password, true); err != nil {
+	user, err := a.CreateUser(ctx, email, password, true)
+	if err != nil {
+		return "", err
+	}
+	user.Superuser = true
+	if err := a.Repo.Update(ctx, user.ID(), user); err != nil {
 		return "", err
 	}
 	return password, nil

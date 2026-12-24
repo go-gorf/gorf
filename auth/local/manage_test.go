@@ -90,3 +90,35 @@ func TestOtherArgumentsAreLeftToTheProject(t *testing.T) {
 		}
 	}
 }
+
+func TestCreateSuperuserCommand(t *testing.T) {
+	_, users := setup(t)
+	ctx := t.Context()
+	var out bytes.Buffer
+	done, err := users.Manage(ctx, []string{"createsuperuser", "root@example.com", "--name", "Root"}, strings.NewReader("correct horse\n"), &out)
+	if !done || err != nil {
+		t.Fatalf("got %v, %v", done, err)
+	}
+	user, err := users.byEmail(ctx, "root@example.com")
+	if err != nil || !user.Superuser || !user.Staff || !user.IsSuperuser() || !user.IsStaff() || user.Name != "Root" {
+		t.Fatalf("stored %+v, %v", user, err)
+	}
+	if !strings.Contains(out.String(), "superuser root@example.com") {
+		t.Errorf("it said %q", out.String())
+	}
+	// It has no --staff: a superuser always is.
+	if _, err := users.Manage(ctx, []string{"createsuperuser", "b@example.com", "--staff"}, strings.NewReader("correct horse\n"), &out); err == nil {
+		t.Error("--staff was accepted")
+	}
+
+	// A superuser who is made inactive is no longer one.
+	user.Active = false
+	if user.IsSuperuser() || user.IsStaff() {
+		t.Error("an inactive superuser still counts")
+	}
+	// And an ordinary user is not one.
+	plain, _ := users.CreateUser(ctx, "plain@example.com", "correct horse", false)
+	if plain.IsSuperuser() || plain.IsStaff() {
+		t.Error("an ordinary user counts as a superuser or staff")
+	}
+}

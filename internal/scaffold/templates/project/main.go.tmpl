@@ -28,7 +28,8 @@ func main() {
 		log.Fatal(err)
 	}
 
-	// `gorf createuser` and `gorf changepassword` end up here.
+	// `gorf createuser`, `gorf createsuperuser` and `gorf changepassword`
+	// end up here.
 	if done, err := users.Manage(context.Background(), os.Args[1:], os.Stdin, os.Stdout); done {
 		if err != nil {
 			log.Fatal(err)
@@ -36,7 +37,7 @@ func main() {
 		return
 	}
 
-	// On the first run there is nobody to sign in as, so a staff user is
+	// On the first run there is nobody to sign in as, so a superuser is
 	// made and its password shown, once.
 	password, err := users.EnsureAdmin(context.Background(), "admin@example.com")
 	if err != nil {

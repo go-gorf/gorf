@@ -55,8 +55,9 @@ project, err := gorf.New(gorf.Settings{
 | `GET /auth/me` | The signed-in user |
 | `POST /auth/password` | Takes `current` and `new`; changes the user's own password |
 
-In a handler the user is a `*local.User`, with `Email`, `Name`, `Staff`
-and `Active`.
+In a handler the user is a `*local.User`, with `Email`, `Name`, `Staff`,
+`Superuser` and `Active`. Staff may use the admin; a superuser is staff
+who runs the project.
 
 ```go
 user, err := users.CreateUser(ctx, "maria@example.com", password, false)
@@ -64,8 +65,9 @@ err = users.SetPassword(ctx, "maria@example.com", newPassword)
 password, err := users.EnsureAdmin(ctx, "admin@example.com") // only if there are no users yet
 ```
 
-From a terminal, `gorf createuser <email> [--staff]` and
-`gorf changepassword <email>` do the same; see [the gorf command](cli.md#gorf-createuser).
+From a terminal, `gorf createuser <email> [--staff]`,
+`gorf createsuperuser <email>` and `gorf changepassword <email>` do the
+same; see [the gorf command](cli.md#gorf-createuser).
 
 - Passwords are hashed with bcrypt and never leave the server; they are 8
   to 72 bytes long.

@@ -28,7 +28,7 @@ The first release.
 - `admin`: pages to manage every registered model, with a sign-in page
   and light and dark colours. A React app that is compiled into the
   program.
-- `gorf createuser` and `gorf changepassword`, which a project's own
+- `gorf createuser`, `gorf createsuperuser` and `gorf changepassword`, which a project's own
   program takes too.
 - `gorf init`, `gorf app` and `gorf run`, with the templates built in. A
   new project has users, the admin and a first test.

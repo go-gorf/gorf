@@ -28,6 +28,7 @@ import (
 // The commands:
 //
 //	createuser <email> [--staff] [--name <name>]
+//	createsuperuser <email> [--name <name>]
 //	changepassword <email>
 //
 // A password is never an argument, where the shell would keep it. At a
@@ -39,21 +40,32 @@ func (a *App) Manage(ctx context.Context, args []string, in io.Reader, out io.Wr
 	}
 	switch args[0] {
 	case "createuser":
-		return true, a.createUserCommand(ctx, args[1:], in, out)
+		return true, a.createUserCommand(ctx, args[1:], in, out, false)
+	case "createsuperuser":
+		return true, a.createUserCommand(ctx, args[1:], in, out, true)
 	case "changepassword":
 		return true, a.changePasswordCommand(ctx, args[1:], in, out)
 	}
 	return false, nil
 }
 
-func (a *App) createUserCommand(ctx context.Context, args []string, in io.Reader, out io.Writer) error {
-	flags := flag.NewFlagSet("createuser", flag.ContinueOnError)
+// createUserCommand adds a user; with super, one who is staff and a
+// superuser, as Django's createsuperuser does.
+func (a *App) createUserCommand(ctx context.Context, args []string, in io.Reader, out io.Writer, super bool) error {
+	command, usage := "createuser", "createuser <email> [--staff] [--name <name>]"
+	if super {
+		command, usage = "createsuperuser", "createsuperuser <email> [--name <name>]"
+	}
+	flags := flag.NewFlagSet(command, flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
-	staff := flags.Bool("staff", false, "may use the admin")
+	staff := &super
+	if !super {
+		staff = flags.Bool("staff", false, "may use the admin")
+	}
 	name := flags.String("name", "", "the user's name")
 	email, err := emailAndFlags(flags, args)
 	if err != nil {
-		return fmt.Errorf("usage: createuser <email> [--staff] [--name <name>]: %w", err)
+		return fmt.Errorf("usage: %s: %w", usage, err)
 	}
 	// Said before a password is asked for, not after it was typed twice.
 	if _, err := a.byEmail(ctx, email); err == nil {
@@ -67,14 +79,17 @@ func (a *App) createUserCommand(ctx context.Context, args []string, in io.Reader
 	if err != nil {
 		return err
 	}
-	if *name != "" {
-		user.Name = *name
+	if *name != "" || super {
+		user.Name, user.Superuser = *name, super
 		if err := a.Repo.Update(ctx, user.ID(), user); err != nil {
 			return err
 		}
 	}
 	kind := "user"
-	if *staff {
+	switch {
+	case super:
+		kind = "superuser"
+	case *staff:
 		kind = "staff user"
 	}
 	fmt.Fprintf(out, "Created the %s %s.\n", kind, user.Email)

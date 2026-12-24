@@ -18,7 +18,7 @@ func newRoot() *cobra.Command {
 		SilenceUsage:  true,
 		SilenceErrors: true,
 	}
-	root.AddCommand(newInit(), newApp(), newRun(), newCreateUser(), newChangePassword())
+	root.AddCommand(newInit(), newApp(), newRun(), newCreateUser(), newCreateSuperuser(), newChangePassword())
 	return root
 }
 
@@ -110,6 +110,18 @@ asked for and not shown; a script can pipe it in as one line. With
   gorf createuser admin@example.com --staff --name "Site admin"`,
 		DisableFlagParsing: true,
 		RunE:               projectCommand("createuser"),
+	}
+}
+
+func newCreateSuperuser() *cobra.Command {
+	return &cobra.Command{
+		Use:   "createsuperuser <email> [--name <name>]",
+		Short: "Add a superuser to the project in the current directory",
+		Long: `Add a superuser to the project in the current directory: a staff user
+who is allowed everything. The password is asked for and not shown.`,
+		Example:            `  gorf createsuperuser admin@example.com`,
+		DisableFlagParsing: true,
+		RunE:               projectCommand("createsuperuser"),
 	}
 }
 

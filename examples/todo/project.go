@@ -47,7 +47,7 @@ func newProject(db *gorm.DB, cfg config) (*gorf.Project, *local.App, error) {
 		ListFields: []string{"id", "title", "done", "priority", "created_at"},
 	})
 	admin.Register(site, users.Repo, admin.ModelOptions{
-		ListFields: []string{"id", "email", "name", "staff", "active"},
+		ListFields: []string{"id", "email", "name", "staff", "superuser", "active"},
 	})
 
 	project, err := gorf.New(gorf.Settings{

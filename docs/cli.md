@@ -48,6 +48,16 @@ Adds a user to the project in the current directory. The password is
 asked for twice and not shown. With `--staff` the user may use the
 [admin](admin.md).
 
+## gorf createsuperuser
+
+```bash
+gorf createsuperuser admin@example.com
+```
+
+As Django's command of that name: adds a staff user who is a superuser,
+the one who runs the project. The user a project makes on its first run
+is one too.
+
 ## gorf changepassword
 
 ```bash
@@ -57,14 +67,14 @@ gorf changepassword maria@example.com
 Gives a user a new password, for one who has forgotten theirs or was
 added in the admin, which sets none.
 
-Neither takes the password as an argument, where the shell's history
+None of them takes the password as an argument, where the shell's history
 would keep it. A script pipes it in as one line:
 
 ```bash
 printf '%s\n' "$PASSWORD" | gorf createuser ci@example.com
 ```
 
-Both run the project itself (`go run . createuser ...`), since only the
+All three run the project itself (`go run . createuser ...`), since only the
 project knows its database; the [users app](auth.md#local-users) does the
 work, through the `users.Manage` call in `main.go`. On a server, where
 there is no Go, the project's own program takes the same commands:

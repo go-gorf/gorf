@@ -35,7 +35,7 @@ func newProject(db *gorm.DB, secret []byte, addr string) (*gorf.Project, *local.
 	site := admin.New(admin.Options{Title: "{{.Name}} admin", Login: users.Login})
 	admin.Register(site, {{.Package}}App.Repo)
 	admin.Register(site, users.Repo, admin.ModelOptions{
-		ListFields: []string{"id", "email", "name", "staff", "active"},
+		ListFields: []string{"id", "email", "name", "staff", "superuser", "active"},
 	})
 
 	project, err := gorf.New(gorf.Settings{
