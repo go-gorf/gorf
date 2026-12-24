@@ -8,12 +8,20 @@ import (
 
 // App is the {{.Package}} app.
 type App struct {
+	// Repo stores the app's {{.Model}} objects; register it with the admin
+	// to manage them there.
+	Repo *gormi.Repository[{{.Model}}]
+
 	db *gorm.DB
 }
 
 // New returns the app, keeping its data in db.
-func New(db *gorm.DB) *App {
-	return &App{db: db}
+func New(db *gorm.DB) (*App, error) {
+	repo, err := gormi.NewRepository[{{.Model}}](db)
+	if err != nil {
+		return nil, err
+	}
+	return &App{Repo: repo, db: db}, nil
 }
 
 // Name implements gorf.App.
@@ -24,10 +32,12 @@ func (a *App) Setup(*gorf.Project) error {
 	return a.db.AutoMigrate(&{{.Model}}{})
 }
 
-// Routes serves the app's resources.
+// Routes serves the app's resources. Anyone may read; only a signed-in
+// user may change anything.
 func (a *App) Routes(r *gorf.Router) {
 	resource := &gorf.ViewSet[{{.Model}}]{
-		Repo:         gormi.MustRepository[{{.Model}}](a.db),
+		Repo:         a.Repo,
+		Permissions:  []gorf.Permission{gorf.IsAuthenticatedOrReadOnly},
 		SearchFields: []string{"title", "body"},
 		OrderFields:  []string{"title", "created_at"},
 		Ordering:     []string{"-created_at"},

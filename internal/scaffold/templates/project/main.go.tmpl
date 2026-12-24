@@ -1,15 +1,18 @@
 // Command {{.Name}} is a gorf project.
+//
+// It reads two settings from the environment, both optional: SECRET signs
+// the tokens of users who sign in, and ADDR, such as "localhost:9000",
+// says where to listen.
 package main
 
 import (
+	"context"
 	"log"
 	"os"
 
 	"github.com/glebarez/sqlite"
-	"github.com/go-gorf/gorf"
+	"github.com/go-gorf/gorf/auth"
 	"gorm.io/gorm"
-
-	"{{.Module}}/apps/{{.Package}}"
 )
 
 func main() {
@@ -18,22 +21,22 @@ func main() {
 		log.Fatal(err)
 	}
 
-	project, err := newProject(db)
+	// Without a SECRET one is made up for this run, which is fine while
+	// developing: set one before the project is used for real.
+	project, users, err := newProject(db, auth.SecretOr(os.Getenv("SECRET")), os.Getenv("ADDR"))
 	if err != nil {
 		log.Fatal(err)
 	}
-	log.Fatal(project.Run())
-}
 
-// newProject puts the project together from its settings and its apps.
-// A new app is added to the list here.
-func newProject(db *gorm.DB) (*gorf.Project, error) {
-	settings := gorf.Settings{
-		Title:   "{{.Name}}",
-		Version: "0.1.0",
-		Addr:    os.Getenv("ADDR"), // ":8080" when empty
+	// On the first run there is nobody to sign in as, so a staff user is
+	// made and its password shown, once.
+	password, err := users.EnsureAdmin(context.Background(), "admin@example.com")
+	if err != nil {
+		log.Fatal(err)
 	}
-	return gorf.New(settings,
-		{{.Package}}.New(db),
-	)
+	if password != "" {
+		log.Printf("Made the first user. Sign in at /admin as admin@example.com with the password %s", password)
+	}
+
+	log.Fatal(project.Run())
 }

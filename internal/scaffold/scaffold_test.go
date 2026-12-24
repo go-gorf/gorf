@@ -36,12 +36,12 @@ func TestProject(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := goFiles(t, root); got != 3 {
-		t.Errorf("wrote %d Go files, want 3", got)
+	if got := goFiles(t, root); got != 5 {
+		t.Errorf("wrote %d Go files, want 5", got)
 	}
-	main, _ := os.ReadFile(filepath.Join(root, "main.go"))
+	main, _ := os.ReadFile(filepath.Join(root, "project.go"))
 	if !strings.Contains(string(main), `"example.com/acme/shop/apps/notes"`) {
-		t.Errorf("main.go does not import the app by the module's path:\n%s", main)
+		t.Errorf("project.go does not import the app by the module's path:\n%s", main)
 	}
 	mod, _ := os.ReadFile(filepath.Join(root, "go.mod"))
 	if !strings.HasPrefix(string(mod), "module example.com/acme/shop\n") {
@@ -134,4 +134,6 @@ func TestNewProjectBuilds(t *testing.T) {
 	run("mod", "edit", "-require=github.com/go-gorf/gorf@v0.0.0", "-replace=github.com/go-gorf/gorf="+gorf)
 	run("mod", "tidy")
 	run("vet", "./...")
+	// The project's own test starts it: the API, the admin and the docs.
+	run("test", "./...")
 }

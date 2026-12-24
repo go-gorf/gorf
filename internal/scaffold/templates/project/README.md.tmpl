@@ -8,5 +8,15 @@ go run .
 
 - http://localhost:8080/docs shows the API and lets you try it.
 - http://localhost:8080/api/{{.Route}} is the `{{.Package}}` app.
+- http://localhost:8080/admin is the admin. The first run makes a staff
+  user, `admin@example.com`, and prints its password once.
 
-Add an app with `gorf app <name>` and list it in `newProject` in `main.go`.
+Add an app with `gorf app <name>`, then list it in `newProject` in
+`project.go` and register its models with the admin there.
+
+Before the project is used for real, set `SECRET` to a long random value
+that is kept out of the repository; it signs the users' tokens.
+
+```bash
+go test ./...
+```

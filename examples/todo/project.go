@@ -1,59 +1,60 @@
 package main
 
 import (
-	"context"
-
 	"github.com/go-gorf/gorf"
 	"github.com/go-gorf/gorf/admin"
 	"github.com/go-gorf/gorf/auth"
+	"github.com/go-gorf/gorf/auth/local"
 	"github.com/go-gorf/gorf/examples/todo/todos"
-	"github.com/golang-jwt/jwt/v5"
 	"gorm.io/gorm"
 )
 
-// user is who a token says it is. The claim "staff" lets them into the admin.
-type user struct {
-	id    string
-	staff bool
+// config is what the project is put together from.
+type config struct {
+	// Secret signs the tokens of users who sign in.
+	Secret []byte
+	// APIKey, if set, lets a script in without signing in.
+	APIKey string
+	// Addr is where the project listens; ":8080" when empty.
+	Addr string
 }
 
-func (u user) ID() string    { return u.id }
-func (u user) IsStaff() bool { return u.staff }
-
-// userOf reads the user from a token's claims. A real project would look
-// the subject up in its own table of users here.
-func userOf(_ context.Context, claims jwt.MapClaims) (gorf.User, error) {
-	subject, _ := claims.GetSubject()
-	if subject == "" {
-		return nil, gorf.ErrNotFound
-	}
-	staff, _ := claims["staff"].(bool)
-	return user{id: subject, staff: staff}, nil
-}
-
-// newProject puts the project together: who is signed in is read from a
-// token signed with secret, the todos app serves the API, and the admin
-// manages the same todos. It listens on addr, or on :8080 if addr is empty.
-func newProject(db *gorm.DB, secret []byte, addr string) (*gorf.Project, error) {
-	tokens, err := auth.NewHMAC(secret)
+// newProject puts the project together. A request is signed in by a token
+// from the users app or by an API key; the todos app serves the API; and
+// the admin manages the todos and the users, signing staff in with the
+// same users app.
+func newProject(db *gorm.DB, cfg config) (*gorf.Project, *local.App, error) {
+	tokens, err := auth.NewHMAC(cfg.Secret)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	tokens.LoadUser = userOf
+	users, err := local.New(db, tokens)
+	if err != nil {
+		return nil, nil, err
+	}
+	authenticators := []gorf.Authenticator{tokens}
+	if cfg.APIKey != "" {
+		authenticators = append(authenticators, apiKeys{cfg.APIKey: machine("script")})
+	}
 
 	todoApp, err := todos.New(db)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	site := admin.New(admin.Options{Title: "Todo admin"})
+
+	site := admin.New(admin.Options{Title: "Todo admin", Login: users.Login})
 	admin.Register(site, todoApp.Repo, admin.ModelOptions{
 		ListFields: []string{"id", "title", "done", "priority", "created_at"},
 	})
+	admin.Register(site, users.Repo, admin.ModelOptions{
+		ListFields: []string{"id", "email", "name", "staff", "active"},
+	})
 
-	return gorf.New(gorf.Settings{
+	project, err := gorf.New(gorf.Settings{
 		Title:          "Todo API",
 		Version:        "1.0.0",
-		Addr:           addr,
-		Authenticators: []gorf.Authenticator{tokens},
-	}, todoApp, site)
+		Addr:           cfg.Addr,
+		Authenticators: authenticators,
+	}, users, todoApp, site)
+	return project, users, err
 }

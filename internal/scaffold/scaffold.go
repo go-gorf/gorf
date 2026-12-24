@@ -57,10 +57,12 @@ func Project(dir, name, module string) (string, error) {
 
 	v := values{Name: name, Module: module, Package: "notes", Model: "Note", Route: "notes", GoVersion: goVersion()}
 	files := map[string]string{
-		"main.go":    "project/main.go.tmpl",
-		"go.mod":     "project/go.mod.tmpl",
-		".gitignore": "project/gitignore.tmpl",
-		"README.md":  "project/README.md.tmpl",
+		"main.go":         "project/main.go.tmpl",
+		"project.go":      "project/project.go.tmpl",
+		"project_test.go": "project/project_test.go.tmpl",
+		"go.mod":          "project/go.mod.tmpl",
+		".gitignore":      "project/gitignore.tmpl",
+		"README.md":       "project/README.md.tmpl",
 	}
 	for file, tmpl := range files {
 		if err := write(filepath.Join(root, file), tmpl, v); err != nil {

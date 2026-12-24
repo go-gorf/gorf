@@ -7,27 +7,12 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/glebarez/sqlite"
-	"github.com/golang-jwt/jwt/v5"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
 )
-
-var secret = []byte("the-example's-test-secret-32-bytes!")
-
-func token(t *testing.T, staff bool) string {
-	t.Helper()
-	signed, err := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
-		"sub": "tom", "staff": staff, "exp": time.Now().Add(time.Hour).Unix(),
-	}).SignedString(secret)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return signed
-}
 
 // The example is what the documentation shows, so it is tested like the
 // rest: what it says about who may do what has to hold.
@@ -37,14 +22,17 @@ func TestTheExampleProject(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := newProject(db, secret, "")
+	p, users, err := newProject(db, config{
+		Secret: []byte("the-example's-test-secret-32-bytes!"),
+		APIKey: "key-for-the-script",
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	do := func(method, path, body, bearer string) (int, map[string]any) {
+	do := func(method, path, body string, headers ...string) (int, map[string]any) {
 		req := httptest.NewRequest(method, path, strings.NewReader(body))
-		if bearer != "" {
-			req.Header.Set("Authorization", "Bearer "+bearer)
+		for i := 0; i+1 < len(headers); i += 2 {
+			req.Header.Set(headers[i], headers[i+1])
 		}
 		w := httptest.NewRecorder()
 		p.ServeHTTP(w, req)
@@ -53,23 +41,62 @@ func TestTheExampleProject(t *testing.T) {
 		return w.Code, out
 	}
 
-	if status, _ := do("GET", "/api/todos", "", ""); status != http.StatusOK {
+	// The first run makes a staff user, who can sign in to the admin.
+	password, err := users.EnsureAdmin(t.Context(), "admin@example.com")
+	if err != nil || password == "" {
+		t.Fatalf("the first user: %q, %v", password, err)
+	}
+	status, reply := do("POST", "/admin/api/login", `{"username":"admin@example.com","password":"`+password+`"}`)
+	if status != http.StatusOK {
+		t.Fatalf("signing in to the admin: got %d %v", status, reply)
+	}
+	staff := "Bearer " + reply["token"].(string)
+
+	if _, err := users.CreateUser(t.Context(), "member@example.com", "a long password", false); err != nil {
+		t.Fatal(err)
+	}
+	_, reply = do("POST", "/auth/login", `{"email":"member@example.com","password":"a long password"}`)
+	member := "Bearer " + reply["token"].(string)
+
+	// Anyone may read; changing needs a user, however they signed in.
+	if status, _ := do("GET", "/api/todos", ""); status != http.StatusOK {
 		t.Fatalf("anyone may read: got %d", status)
 	}
-	if status, _ := do("POST", "/api/todos", `{"title":"Try gorf"}`, ""); status != http.StatusUnauthorized {
-		t.Fatalf("creating without a token: got %d", status)
+	if status, _ := do("POST", "/api/todos", `{"title":"Try gorf"}`); status != http.StatusUnauthorized {
+		t.Fatalf("creating without signing in: got %d", status)
 	}
-	if status, reply := do("POST", "/api/todos", `{"title":"Try gorf"}`, token(t, false)); status != http.StatusCreated {
+	if status, reply := do("POST", "/api/todos", `{"title":"Try gorf"}`, "Authorization", member); status != http.StatusCreated {
 		t.Fatalf("creating with a token: got %d %v", status, reply)
 	}
-	if status, _ := do("GET", "/admin/api/todo", "", token(t, false)); status != http.StatusForbidden {
-		t.Fatalf("the admin for a user who is not staff: got %d", status)
+	if status, _ := do("POST", "/api/todos", `{"title":"From a script"}`, "X-API-Key", "key-for-the-script"); status != http.StatusCreated {
+		t.Fatalf("creating with the API key: got %d", status)
 	}
-	status, list := do("GET", "/admin/api/todo", "", token(t, true))
-	if status != http.StatusOK || list["count"] != float64(1) {
+	if status, _ := do("POST", "/api/todos", `{"title":"x"}`, "X-API-Key", "a-guess"); status != http.StatusUnauthorized {
+		t.Fatalf("creating with a wrong API key: got %d", status)
+	}
+
+	// The admin is for staff: not for a member, and not for the script.
+	if status, _ := do("GET", "/admin/api/todo", "", "Authorization", member); status != http.StatusForbidden {
+		t.Fatalf("the admin for a member: got %d", status)
+	}
+	if status, _ := do("GET", "/admin/api/todo", "", "X-API-Key", "key-for-the-script"); status != http.StatusForbidden {
+		t.Fatalf("the admin for the script: got %d", status)
+	}
+	status, list := do("GET", "/admin/api/todo", "", "Authorization", staff)
+	if status != http.StatusOK || list["count"] != float64(2) {
 		t.Fatalf("the admin for staff: got %d %v", status, list)
 	}
-	if status, doc := do("GET", "/openapi.json", "", ""); status != http.StatusOK || doc["info"].(map[string]any)["title"] != "Todo API" {
+	status, people := do("GET", "/admin/api/user", "", "Authorization", staff)
+	if status != http.StatusOK || people["count"] != float64(2) || strings.Contains(strings.ToLower(toJSON(people)), "hash") {
+		t.Fatalf("the admin's users: got %d %v", status, people)
+	}
+
+	if status, doc := do("GET", "/openapi.json", ""); status != http.StatusOK || doc["info"].(map[string]any)["title"] != "Todo API" {
 		t.Fatalf("the OpenAPI document: got %d", status)
 	}
+}
+
+func toJSON(v any) string {
+	out, _ := json.Marshal(v)
+	return string(out)
 }

@@ -1,20 +1,22 @@
-// Command todo is a small gorf project: a to-do API with an admin.
+// Command todo is a small gorf project: a to-do API with users, an API
+// key and an admin.
 //
 //	go run ./examples/todo
 //
 // Then open http://localhost:8080/docs for the API and
-// http://localhost:8080/admin for the admin. TODO_ADDR, such as
-// "localhost:9000", has it listen somewhere else.
+// http://localhost:8080/admin for the admin. It reads three settings from
+// the environment, all optional: TODO_SECRET signs the tokens, TODO_API_KEY
+// lets a script in, and TODO_ADDR, such as "localhost:9000", says where
+// to listen.
 package main
 
 import (
-	"crypto/rand"
+	"context"
 	"log"
 	"os"
-	"time"
 
 	"github.com/glebarez/sqlite"
-	"github.com/golang-jwt/jwt/v5"
+	"github.com/go-gorf/gorf/auth"
 	"gorm.io/gorm"
 )
 
@@ -24,26 +26,24 @@ func main() {
 		log.Fatal(err)
 	}
 
-	// Tokens are signed with TODO_SECRET. Without one, a secret is made up
-	// for this run and a staff token is printed to try things out with.
-	secret := []byte(os.Getenv("TODO_SECRET"))
-	if len(secret) == 0 {
-		secret = make([]byte, 32)
-		if _, err := rand.Read(secret); err != nil {
-			log.Fatal(err)
-		}
-		token, err := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
-			"sub": "developer", "staff": true, "exp": time.Now().Add(24 * time.Hour).Unix(),
-		}).SignedString(secret)
-		if err != nil {
-			log.Fatal(err)
-		}
-		log.Printf("TODO_SECRET is not set. A staff token for this run, good for a day:\n\n%s\n", token)
-	}
-
-	project, err := newProject(db, secret, os.Getenv("TODO_ADDR"))
+	project, users, err := newProject(db, config{
+		Secret: auth.SecretOr(os.Getenv("TODO_SECRET")),
+		APIKey: os.Getenv("TODO_API_KEY"),
+		Addr:   os.Getenv("TODO_ADDR"),
+	})
 	if err != nil {
 		log.Fatal(err)
 	}
+
+	// On the first run there is nobody to sign in as, so a staff user is
+	// made and its password shown, once.
+	password, err := users.EnsureAdmin(context.Background(), "admin@example.com")
+	if err != nil {
+		log.Fatal(err)
+	}
+	if password != "" {
+		log.Printf("Made the first user. Sign in to the admin as admin@example.com with the password %s", password)
+	}
+
 	log.Fatal(project.Run())
 }

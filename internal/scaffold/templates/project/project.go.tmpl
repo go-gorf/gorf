@@ -1,0 +1,52 @@
+package main
+
+import (
+	"github.com/go-gorf/gorf"
+	"github.com/go-gorf/gorf/admin"
+	"github.com/go-gorf/gorf/auth"
+	"github.com/go-gorf/gorf/auth/local"
+	"gorm.io/gorm"
+
+	"{{.Module}}/apps/{{.Package}}"
+)
+
+// newProject puts the project together: who can sign in, its apps, and
+// the admin that manages their data. A new app is added to the list at
+// the end, and its models to the admin.
+func newProject(db *gorm.DB, secret []byte, addr string) (*gorf.Project, *local.App, error) {
+	// Users are kept in the project's own database and sign in with an
+	// email and a password. To sign in with Google, Auth0, Keycloak or
+	// Cognito instead, see https://go-gorf.github.io/gorf/auth/.
+	tokens, err := auth.NewHMAC(secret)
+	if err != nil {
+		return nil, nil, err
+	}
+	users, err := local.New(db, tokens)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	{{.Package}}App, err := {{.Package}}.New(db)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	// The admin, at /admin, is for staff users.
+	site := admin.New(admin.Options{Title: "{{.Name}} admin", Login: users.Login})
+	admin.Register(site, {{.Package}}App.Repo)
+	admin.Register(site, users.Repo, admin.ModelOptions{
+		ListFields: []string{"id", "email", "name", "staff", "active"},
+	})
+
+	project, err := gorf.New(gorf.Settings{
+		Title:          "{{.Name}}",
+		Version:        "0.1.0",
+		Addr:           addr, // ":8080" when empty
+		Authenticators: []gorf.Authenticator{tokens},
+	},
+		users,
+		{{.Package}}App,
+		site,
+	)
+	return project, users, err
+}
