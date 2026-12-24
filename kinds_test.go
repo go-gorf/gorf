@@ -84,10 +84,15 @@ func TestEachRuleSaysWhatItWants(t *testing.T) {
 			}
 		}
 	}
-	// A time written wrongly is said to be that, not bad JSON.
+	// A time written wrongly is said to be that, not bad JSON nor "an
+	// object". Go's decoder names the field in some versions and not in
+	// others, so the reply does where it can.
 	for _, body := range []string{`{"name":"A","made_at":"yesterday"}`, `{"name":"A","made_at":5}`} {
 		status, reply := a.do("POST", "/gadgets", body)
-		if message, _ := reply["message"].(string); status != http.StatusBadRequest || !strings.Contains(message, "a time in the body") {
+		message, _ := reply["message"].(string)
+		fields, _ := reply["fields"].(map[string]any)
+		field, _ := fields["made_at"].(string)
+		if status != http.StatusBadRequest || !(strings.Contains(message, "a time in the body") || strings.Contains(field, "must be a time")) {
 			t.Errorf("%s: got %d %v", body, status, reply)
 		}
 	}

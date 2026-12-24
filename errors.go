@@ -131,6 +131,12 @@ func validationMessage(fe validator.FieldError) string {
 
 // kindName names a Go type the way a JSON client knows it.
 func kindName(t reflect.Type) string {
+	for t.Kind() == reflect.Pointer {
+		t = t.Elem()
+	}
+	if t == timeType {
+		return "a time such as 2006-01-02T15:04:05Z"
+	}
 	switch t.Kind() {
 	case reflect.Bool:
 		return "a boolean"
