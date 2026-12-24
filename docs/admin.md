@@ -1,8 +1,10 @@
 # The admin
 
 Package `admin` is an app that gives every model you register pages to
-list, search, sort, create, edit and delete its objects. It comes with
-gorf and is switched on in every project `gorf startproject` writes.
+list, search, sort, filter, create, edit and delete its objects. It comes
+with gorf and is switched on in every project `gorf startproject` writes.
+It is laid out as Django's admin is, so it should need no explaining to
+anyone who has used that.
 
 ![The admin's sign-in page](img/admin-login-light.png#only-light)
 ![The admin's sign-in page](img/admin-login-dark.png#only-dark)
@@ -20,15 +22,36 @@ admin.Register(site, orderRepo, admin.ModelOptions{
 project, err := gorf.New(settings, users, catalogue, orders, site)
 ```
 
-The pages are at `/admin`. Forms are drawn from the model's own fields:
-a switch for a `bool`, a number for an `int`, read-only fields shown and
-not editable, and validation errors beside the field they are about.
+The pages are at `/admin`.
+
+- **Across the top** are the site's title, who is signed in and Log out;
+  under it, the way back: Home › Todo › 3.
+- **Down the left** are the models, each with a quick Add, a box to
+  filter them by name, and a button that folds the list away.
+- **The first page**, Site administration, lists every model with how
+  many objects it has.
+- **A list** ("Select todo to change") can be searched, sorted by a click
+  on a column, and narrowed by any yes-or-no field with the filter beside
+  it. Tick rows and choose "Delete selected" to delete several; it asks
+  first. Search, order, filters and page are all in the address, so a
+  list can be linked to.
+- **A form** is drawn from the model's own fields: a switch for a `bool`,
+  a number for an `int`, a date-and-time picker for a time, boxes to tick
+  where a field has [choices](#options). Read-only fields are shown
+  beside the form, and a validation error beside the field it is about.
+  Save returns to the list; "Save and add another" and "Save and continue
+  editing" do what they say.
+
 A field tagged `json:"-"`, such as a password's hash, is neither shown
 nor changed.
 
-The pages are light or dark as the system is, and a switch at the foot of
-the sidebar (and on the sign-in page) chooses one; the choice is kept in
-the browser.
+The pages are light or dark as the system is, and a switch in the bar at
+the top (and on the sign-in page) chooses one; the choice is kept in the
+browser.
+
+The admin works on the models' repositories directly. A
+[serializer](viewsets.md#serializers) belongs to a ViewSet of your API and
+is not applied here: staff see and set every field the model's JSON has.
 
 ## Nothing to deploy
 

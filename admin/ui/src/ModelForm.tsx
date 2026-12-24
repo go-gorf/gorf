@@ -24,11 +24,20 @@ function draftOf(fields: Field[], row: Row, choices: Record<string, string[]> = 
     if (field.type === "boolean") draft[field.name] = Boolean(value);
     else if (field.type === "array" && choices[field.name])
       draft[field.name] = Array.isArray(value) ? value.map(String) : [];
+    else if (field.type === "datetime") draft[field.name] = toPicker(value);
     else if (field.type === "array" || field.type === "object")
       draft[field.name] = value === undefined || value === null ? "" : JSON.stringify(value, null, 2);
     else draft[field.name] = value === undefined || value === null ? "" : String(value);
   }
   return draft;
+}
+
+/** A time as a date-and-time picker holds it: local, to the minute. */
+function toPicker(value: unknown): string {
+  const date = new Date(String(value));
+  if (value === null || value === undefined || value === "" || isNaN(date.getTime())) return "";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
 /** Reads a field back from the form as the API wants it. */
@@ -42,6 +51,10 @@ function valueOf(field: Field, draft: Value): unknown {
   }
   if (field.type === "array" || field.type === "object") {
     return text.trim() === "" ? null : JSON.parse(text);
+  }
+  if (field.type === "datetime") {
+    // The picker's time is local; the API wants the moment itself.
+    return text === "" ? null : new Date(text).toISOString();
   }
   return text === "" && field.nullable ? null : text;
 }
@@ -365,7 +378,7 @@ function FieldInput({ field, value, problem, choices, disabled, onChange }: Inpu
       ) : (
         <input
           id={id}
-          type={numeric ? "number" : "text"}
+          type={numeric ? "number" : field.type === "datetime" ? "datetime-local" : "text"}
           step={field.type === "integer" ? 1 : "any"}
           disabled={disabled}
           value={text}
@@ -374,7 +387,22 @@ function FieldInput({ field, value, problem, choices, disabled, onChange }: Inpu
           onChange={(e) => onChange(e.target.value)}
         />
       )}
-      {field.type === "datetime" && <p className="hint">A time such as 2026-01-31T09:00:00Z.</p>}
+      {field.type === "datetime" && !disabled && (
+        <p className="hint">
+          In your own time zone.{" "}
+          <button type="button" className="link" onClick={() => onChange(toPicker(new Date().toISOString()))}>
+            Now
+          </button>
+          {text !== "" && (
+            <>
+              {" · "}
+              <button type="button" className="link" onClick={() => onChange("")}>
+                Clear
+              </button>
+            </>
+          )}
+        </p>
+      )}
       {structured && <p className="hint">Written as JSON.</p>}
       {problem && (
         <p className="problem" id={described}>

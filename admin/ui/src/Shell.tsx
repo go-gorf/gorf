@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Home } from "./Home";
 import { Logo } from "./Logo";
 import { ModelForm } from "./ModelForm";
@@ -20,15 +20,28 @@ const navKey = "gorf-admin-nav";
 // under it, the models down the left, and the page beside them.
 export function Shell({ site, onSignOut, onSessionEnded }: Props) {
   const route = useRoute();
-  const [toast, setToast] = useState("");
+  const [message, setMessage] = useState("");
   const [filter, setFilter] = useState("");
   const [open, setOpen] = useState(() => localStorage.getItem(navKey) !== "closed");
   const model = site.models.find((m) => m.slug === route.slug);
 
   const say = useCallback((message: string) => {
-    setToast(message);
-    window.setTimeout(() => setToast((current) => (current === message ? "" : current)), 3500);
+    setMessage(message);
+    window.setTimeout(() => setMessage((current) => (current === message ? "" : current)), 8000);
   }, []);
+
+  // The tab says where you are, as Django's does.
+  useEffect(() => {
+    const name = model?.name.toLowerCase();
+    const page = !model
+      ? "Site administration"
+      : route.id === null
+        ? `Select ${name} to change`
+        : route.id === "new"
+          ? `Add ${name}`
+          : `Change ${name}`;
+    document.title = `${page} | ${site.title}`;
+  }, [model, route.id, site.title]);
 
   const toggle = () => {
     localStorage.setItem(navKey, open ? "closed" : "open");
@@ -116,6 +129,15 @@ export function Shell({ site, onSignOut, onSessionEnded }: Props) {
         </aside>
 
         <main className="page">
+          {message && (
+            <div className="message" role="status">
+              <span aria-hidden="true">✓</span>
+              <span>{message}</span>
+              <button className="dismiss" aria-label="Dismiss" onClick={() => setMessage("")}>
+                ×
+              </button>
+            </div>
+          )}
           {!model && <Home site={site} onSessionEnded={onSessionEnded} />}
           {model && route.id === null && (
             <ModelList key={model.slug} model={model} query={route.query} say={say} onSessionEnded={onSessionEnded} />
@@ -131,12 +153,6 @@ export function Shell({ site, onSignOut, onSessionEnded }: Props) {
           )}
         </main>
       </div>
-
-      {toast && (
-        <div className="toast" role="status">
-          {toast}
-        </div>
-      )}
     </div>
   );
 }

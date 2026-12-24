@@ -13,7 +13,7 @@ A `ViewSet[T]` serves the model `T` as a REST resource. Registered at
 | `DELETE /todos/:id` | Delete | `gorf.ActionDelete` |
 
 ```go
---8<-- "examples/todo/todos/app.go:38:46"
+--8<-- "examples/todo/todos/app.go:36:45"
 ```
 
 Fields are always named by their JSON names. A name the model does not
@@ -34,6 +34,40 @@ update. Validation failures are a 400 that names each field:
 ```json
 {"status": 400, "message": "validation failed", "fields": {"title": "is required"}}
 ```
+
+## Serializers
+
+The tags say most of what a Django REST framework serializer class would.
+For the rest there is `gorf.Serializer`, which a ViewSet takes when it
+needs one:
+
+```go title="todos/serializer.go"
+--8<-- "examples/todo/todos/serializer.go:10:"
+```
+
+| `gorf.Serializer` | Django REST framework | |
+| --- | --- | --- |
+| `Fields` | `Meta.fields` | The only fields shown and taken; all unless set |
+| `Exclude` | `Meta.exclude` | Fields neither shown nor taken |
+| `ReadOnly` | `read_only_fields` | Shown, never taken from a request |
+| `WriteOnly` | `write_only=True` | Taken, never shown: a password |
+| `Computed` | `SerializerMethodField` | Fields worked out for each object, shown after the model's own |
+| `Validate` | `validate()` | Checks the whole object, after each field's own rules |
+
+`Validate` is where a rule about two fields at once goes, and it may fill
+fields in: the example gives a new todo to whoever is signed in. It runs
+on create and on every update, on the object as it would be stored, so a
+`PATCH` of one field is checked against the rest. Return `gorf.Invalid` to
+say which fields are wrong; the client gets the same 400 as for a tag.
+
+A reply keeps the model's order of fields, with the computed ones after
+them, and the OpenAPI document follows the serializer: excluded fields are
+left out, and read-only and write-only ones are marked.
+
+Two things to know. A field the serializer does not take keeps its stored
+value through every update, a `PUT` included. And a field that is excluded
+or read-only cannot also be `binding:"required"`, since a client has no
+way to send it.
 
 ## Lists
 

@@ -80,6 +80,14 @@ export function ModelList({ model, query, say, onSessionEnded }: Props) {
   const ids = page?.results.map((row) => idOf(model, row)) ?? [];
   const all = ids.length > 0 && chosen.length === ids.length;
   const width = columns.length + (mayDelete ? 1 : 0);
+  const filters = model.filters ?? [];
+  const activeFilters = filters.filter((f) => query.has(f)).length;
+  const withoutFilters = () => {
+    const next = new URLSearchParams(key);
+    for (const f of filters) next.delete(f);
+    next.delete("page");
+    return next;
+  };
   const ordering = query.get("ordering") ?? "";
   const number = Number(query.get("page") ?? 1);
   const size = page && page.results.length > 0 && page.next ? page.results.length : null;
@@ -129,6 +137,8 @@ export function ModelList({ model, query, say, onSessionEnded }: Props) {
         </div>
       )}
 
+      <div className={filters.length > 0 ? "list-layout filtered" : "list-layout"}>
+      <div className="list-main">
       {mayDelete && (
         <div className="actions-bar">
           <label htmlFor="action">Action:</label>
@@ -198,7 +208,7 @@ export function ModelList({ model, query, say, onSessionEnded }: Props) {
             {page && page.results.length === 0 && (
               <tr className="none">
                 <td colSpan={width}>
-                  {query.get("search") ? "Nothing matches that search." : `There are no ${name}s yet.`}
+                  {query.get("search") || activeFilters > 0 ? `No ${name}s match.` : `There are no ${name}s yet.`}
                 </td>
               </tr>
             )}
@@ -230,6 +240,42 @@ export function ModelList({ model, query, say, onSessionEnded }: Props) {
           )}
         </footer>
       )}
+
+      </div>
+
+      {filters.length > 0 && (
+        <aside className="filter-panel" aria-label="Filter">
+          <div className="module-title">Filter</div>
+          {activeFilters > 0 && (
+            <a className="clear-filters" href={href(model.slug, undefined, withoutFilters())}>
+              ✕ Clear all filters
+            </a>
+          )}
+          {filters.map((field) => {
+            const now = query.get(field);
+            return (
+              <div key={field} className="filter-group">
+                <h3>By {label(field).toLowerCase()}</h3>
+                {[
+                  { value: null, text: "All" },
+                  { value: "true", text: "Yes" },
+                  { value: "false", text: "No" },
+                ].map((option) => (
+                  <button
+                    key={option.text}
+                    className={now === option.value ? "filter current" : "filter"}
+                    aria-pressed={now === option.value}
+                    onClick={() => change({ [field]: option.value, page: null })}
+                  >
+                    {option.text}
+                  </button>
+                ))}
+              </div>
+            );
+          })}
+        </aside>
+      )}
+      </div>
 
       {confirming && (
         <div className="backdrop" onClick={() => setConfirming(false)}>

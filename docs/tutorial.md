@@ -43,6 +43,15 @@ An app has a name, sets itself up, and registers its routes.
 project from starting. `Routes` registers a `ViewSet`, which is the whole
 REST resource.
 
+The ViewSet's serializer says what the tags cannot: who owns a todo, which
+clients see and never set; whether it is overdue, which is worked out; and
+a rule about two fields at once. It is optional, and
+[ViewSets](viewsets.md#serializers) has the whole of it.
+
+```go title="todos/serializer.go"
+--8<-- "examples/todo/todos/serializer.go:10:"
+```
+
 ## 4. The project
 
 ```go title="project.go"

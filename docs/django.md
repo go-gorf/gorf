@@ -16,8 +16,8 @@ names are Django's. This page says where to find each thing.
 | `manage.py test` | `go test ./...` |
 | `manage.py migrate` | Nothing to run: each app brings its tables up to date when the project starts |
 
-There are also `gorf createuser`, `gorf creategroup` and `gorf addtogroup`;
-see [The gorf command](cli.md).
+The names are Django's on purpose. There are also `gorf createuser`,
+`gorf creategroup` and `gorf addtogroup`; see [The gorf command](cli.md).
 
 ## Projects and apps
 
@@ -38,6 +38,8 @@ see [The gorf command](cli.md).
 | A model in `models.py` | A Go struct that embeds `gormi.Model` |
 | The ORM | [GORM](https://gorm.io), behind `gorf.Repository[T]` |
 | A `ModelSerializer` | The struct's own tags: `json` names a field, `binding:"required"` validates it, `gorf:"readonly"` keeps clients from setting it |
+| `Meta.fields`, `exclude`, `read_only_fields`, `write_only` | `Fields`, `Exclude`, `ReadOnly`, `WriteOnly` on a [`gorf.Serializer`](viewsets.md#serializers) |
+| `SerializerMethodField`, `validate()` | The serializer's `Computed` and `Validate` |
 | `ModelViewSet` | `gorf.ViewSet[T]` |
 | A router's `register` | `viewset.Register(r, "/todos")` |
 | `pagination_class`, `search_fields`, `ordering_fields`, `filterset_fields` | `PageSize`, `SearchFields`, `OrderFields`, `FilterFields` on the ViewSet |
@@ -84,11 +86,13 @@ see [The gorf command](cli.md).
   a token and send it with each request.
 - **Permissions have no app label**: `view_todo`, not `todos.view_todo`.
   And they are not rows of their own; a group lists the names it gives.
-- **Types instead of serializers.** What a serializer class would say is
-  said by the struct and its tags, and checked by the compiler.
+- **A serializer is optional.** The struct and its tags say what a
+  serializer class usually would, checked by the compiler. A
+  `gorf.Serializer` is added only where they are not enough. There are no
+  nested serializers: a model that holds another is shown as its JSON is.
 - **The admin is a React app** compiled into your program, laid out as
   Django's is: the site's name and who is signed in across the top, the
   way back under it, the models down the left, "Select todo to change",
-  "Delete selected" and the three Save buttons. It does not yet have
-  Django's filters beside a list, actions of your own, inlines or a
-  history of changes.
+  "Delete selected", filters beside a list and the three Save buttons.
+  It does not yet have actions of your own, inlines, a date hierarchy or
+  a history of changes.

@@ -6,6 +6,16 @@ Notable changes to gorf. The format follows
 
 ## Unreleased
 
+- Changed: the `gorf` command uses Django's names. `gorf init`, `gorf app`
+  and `gorf run` are now `gorf startproject`, `gorf startapp` and
+  `gorf runserver`.
+- `gorf.Serializer`, an optional say over what a ViewSet shows and takes:
+  `Fields`, `Exclude`, `ReadOnly`, `WriteOnly`, `Computed` and `Validate`.
+  The example's todos use one.
+- The admin's lists can be narrowed by any yes-or-no field; a time is set
+  with a date-and-time picker; what just happened is said at the top of
+  the page; and the browser tab is titled after the page.
+
 - The admin is laid out as Django's: a bar across the top with the site's
   name, who is signed in and Log out; breadcrumbs; the models down the
   left, with a box to filter them and a way to fold them away; and a

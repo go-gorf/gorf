@@ -1,5 +1,8 @@
 # The gorf command
 
+The commands are named as Django's are, for the fingers of people who
+come from it.
+
 ```bash
 go install github.com/go-gorf/gorf/cmd/gorf@latest
 ```
@@ -108,4 +111,6 @@ there is no Go, the project's own program takes the same commands:
 gorf runserver
 ```
 
-Runs the project in the current directory, as `go run .` does.
+Runs the project in the current directory, as `go run .` does. Where it
+listens is the project's own setting: a project from `gorf startproject`
+reads `ADDR`, so `ADDR=localhost:9000 gorf runserver`.

@@ -1096,17 +1096,108 @@ textarea:disabled {
   margin-top: 24px;
 }
 
-.toast {
-  position: fixed;
-  bottom: 24px;
-  left: 50%;
-  transform: translateX(-50%);
-  background: var(--text);
-  color: var(--bg);
-  padding: 10px 18px;
-  border-radius: 999px;
+/* What just happened, said at the top of the page. */
+
+.message {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 20px;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  background: var(--yes-soft);
+  color: var(--yes);
+  border: 1px solid color-mix(in srgb, var(--yes) 30%, transparent);
   font-weight: 550;
-  box-shadow: var(--shadow);
+}
+
+.message span:nth-child(2) {
+  flex: 1;
+  color: var(--text);
+  font-weight: 400;
+}
+
+button.dismiss {
+  min-height: 0;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1;
+}
+
+button.link {
+  all: unset;
+  cursor: pointer;
+  color: var(--accent);
+}
+
+button.link:hover {
+  text-decoration: underline;
+}
+
+button.link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+/* A list with its filters beside it. */
+
+.list-layout.filtered {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 200px;
+  gap: 20px;
+  align-items: start;
+}
+
+.filter-panel {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--panel);
+  padding-bottom: 8px;
+}
+
+.filter-group h3 {
+  margin: 12px 14px 4px;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+button.filter {
+  display: flex;
+  justify-content: flex-start;
+  width: 100%;
+  min-height: 30px;
+  padding: 0 14px 0 22px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--accent);
+  font-weight: 400;
+  font-size: 14px;
+}
+
+button.filter.current {
+  color: var(--text);
+  font-weight: 650;
+  box-shadow: inset 3px 0 0 var(--accent);
+  background: var(--accent-soft);
+}
+
+a.clear-filters {
+  display: block;
+  padding: 10px 14px 0;
+  font-size: 13px;
+  color: var(--danger);
+}
+
+input[type="datetime-local"] {
+  max-width: 260px;
 }
 
 @media (max-width: 900px) {
@@ -1148,7 +1239,8 @@ textarea:disabled {
     padding: 20px 16px 48px;
   }
 
-  .form-layout {
+  .form-layout,
+  .list-layout.filtered {
     grid-template-columns: 1fr;
   }
 

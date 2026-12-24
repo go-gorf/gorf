@@ -9,7 +9,10 @@ find out who sent it. It then reaches a route one of the apps registered.
 
 A `ViewSet` handles a resource's routes: it asks the permissions whether
 the action is allowed, reads and validates the body, keeps the read-only
-fields as they were, and asks a `Repository` for the data. `gormi` is the
+fields as they were, and asks a `Repository` for the data. A `Serializer`,
+where a ViewSet has one, says which fields are shown and taken and checks
+the object as a whole. Who may do what is asked of the user: the users
+app answers from their groups and permissions, read for each request. `gormi` is the
 repository for GORM. Each ViewSet registered on the project's router is
 also described in the OpenAPI document.
 

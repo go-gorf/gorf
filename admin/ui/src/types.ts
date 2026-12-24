@@ -16,6 +16,8 @@ export interface Model {
   fields: Field[];
   search: boolean;
   sortable: string[];
+  /** The yes-or-no fields a list can be narrowed by. */
+  filters?: string[];
   list: string[];
   /** The values a field can be given, for fields with a fixed set. */
   choices?: Record<string, string[]>;

@@ -108,8 +108,9 @@ Staff sign in:
   <img src="docs/img/admin-login-light.png" alt="The admin's sign-in page">
 </picture>
 
-And manage each model from a list that can be searched and sorted, in
-light or dark:
+And manage each model from pages laid out as Django's admin is: a list to
+search, sort, filter and delete from, and a form with Django's three Save
+buttons, in light or dark:
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/admin-list-dark.png">
@@ -184,6 +185,7 @@ want the same way of working in Go. The names are kept wherever they fit:
 | `createsuperuser`, `changepassword` | `gorf createsuperuser`, `gorf changepassword` |
 | `INSTALLED_APPS` | The apps given to `gorf.New` |
 | `ModelViewSet` | `gorf.ViewSet[T]` |
+| A serializer's `fields`, `read_only_fields`, `validate()` | `gorf.Serializer[T]`, where struct tags are not enough |
 | `permission_classes` | `ViewSet.Permissions` |
 | `IsAuthenticated`, `DjangoModelPermissions` | `gorf.IsAuthenticated`, `gorf.ModelPermissions` |
 | `is_staff`, `is_superuser`, `is_active` | `Staff`, `Superuser`, `Active` |

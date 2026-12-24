@@ -65,6 +65,9 @@ type model struct {
 	Search bool         `json:"search"`
 	// Sortable are the fields the list can be ordered by.
 	Sortable []string `json:"sortable"`
+	// Filters are the fields the list can be narrowed by: the yes-or-no
+	// ones, as Django's list_filter would have them.
+	Filters []string `json:"filters"`
 	// List are the fields shown as the list's columns.
 	List []string `json:"list"`
 	// Choices are the values a field can be given, for the fields that
@@ -169,7 +172,11 @@ func Register[T any](site *Site, repo gorf.Repository[T], options ...ModelOption
 
 	fields := gorf.Describe[T]()
 	var sortable, text, plain []string
+	filters := []string{}
 	for _, f := range fields {
+		if f.Type == "boolean" {
+			filters = append(filters, f.Name)
+		}
 		switch f.Type {
 		case "string":
 			text = append(text, f.Name)
@@ -205,6 +212,7 @@ func Register[T any](site *Site, repo gorf.Repository[T], options ...ModelOption
 		Fields:   fields,
 		Search:   len(opts.SearchFields) > 0,
 		Sortable: sortable,
+		Filters:  filters,
 		List:     opts.ListFields,
 		perm:     opts.Permission,
 		choices:  opts.Choices,
@@ -216,6 +224,7 @@ func Register[T any](site *Site, repo gorf.Repository[T], options ...ModelOption
 				PageSize:     opts.PageSize,
 				SearchFields: opts.SearchFields,
 				OrderFields:  sortable,
+				FilterFields: filters,
 			}).Register(r, "/"+slug)
 		},
 	})
