@@ -1,0 +1,102 @@
+# Tutorial
+
+This builds a to-do API with sign-in and an admin. The finished project is
+[examples/todo](https://github.com/go-gorf/gorf/tree/main/examples/todo);
+every listing on this page is read from it, and it is built and tested with
+gorf itself, so what you read here compiles.
+
+## 1. Start a project
+
+```bash
+go install github.com/go-gorf/gorf/cmd/gorf@latest
+gorf init todo
+cd todo
+```
+
+`gorf init` writes a project with one app, `notes`, to start from. Here we
+write the app by hand to see each part.
+
+## 2. A model
+
+An app is a Go package. Its model is a struct, and its tags say how clients
+see it.
+
+```go title="todos/models.go"
+--8<-- "examples/todo/todos/models.go"
+```
+
+- `json` names the field in requests and replies.
+- `binding` validates it, with the rules of
+  [validator](https://pkg.go.dev/github.com/go-playground/validator/v10).
+- `gormi.Model` adds `id`, `created_at` and `updated_at`, which are tagged
+  `gorf:"readonly"`: clients see them and can never set them.
+
+## 3. An app
+
+An app has a name, sets itself up, and registers its routes.
+
+```go title="todos/app.go"
+--8<-- "examples/todo/todos/app.go"
+```
+
+`Setup` runs once when the project is built; an error there stops the
+project from starting. `Routes` registers a `ViewSet`, which is the whole
+REST resource.
+
+## 4. The project
+
+```go title="project.go"
+--8<-- "examples/todo/project.go"
+```
+
+`gorf.New` takes the settings and the apps. The authenticator reads the
+token of each request; `userOf` says who that is.
+
+```go title="main.go"
+--8<-- "examples/todo/main.go:9:"
+```
+
+## 5. Try it
+
+```bash
+go run .
+```
+
+The program prints a token to try things with. Reading is open to anyone:
+
+```bash
+curl localhost:8080/api/todos
+```
+
+```json
+{"count": 0, "next": null, "previous": null, "results": []}
+```
+
+Creating needs the token:
+
+```bash
+curl -X POST localhost:8080/api/todos \
+  -H "Authorization: Bearer $TOKEN" \
+  -d '{"title": "Write the docs", "priority": 2}'
+```
+
+A mistake is answered by field:
+
+```bash
+curl -X POST localhost:8080/api/todos -H "Authorization: Bearer $TOKEN" -d '{"priority": 9}'
+```
+
+```json
+{"status": 400, "message": "validation failed",
+ "fields": {"title": "is required", "priority": "must be at most 5"}}
+```
+
+And the list can be filtered, searched, sorted and paged:
+
+```bash
+curl 'localhost:8080/api/todos?done=false&search=docs&ordering=-priority&page_size=10'
+```
+
+Open <http://localhost:8080/docs> for the whole API, and
+<http://localhost:8080/admin> for the [admin](admin.md): paste the token to
+sign in.

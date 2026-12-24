@@ -150,21 +150,21 @@ func (v *ViewSet[T]) compile() (*resource[T], error) {
 	for _, name := range v.FilterFields {
 		f, ok := findField(fields, name)
 		if !ok {
-			return nil, fmt.Errorf("FilterFields names %q, which the model does not have", name)
+			return nil, fmt.Errorf("the model has no field %q, which FilterFields names", name)
 		}
 		rs.filters = append(rs.filters, f)
 	}
 	for _, name := range v.SearchFields {
 		f, ok := findField(fields, name)
 		if !ok {
-			return nil, fmt.Errorf("SearchFields names %q, which the model does not have", name)
+			return nil, fmt.Errorf("the model has no field %q, which SearchFields names", name)
 		}
 		rs.search = append(rs.search, f.name)
 	}
 	for _, name := range v.OrderFields {
 		f, ok := findField(fields, name)
 		if !ok {
-			return nil, fmt.Errorf("OrderFields names %q, which the model does not have", name)
+			return nil, fmt.Errorf("the model has no field %q, which OrderFields names", name)
 		}
 		rs.orderable[name] = f
 	}
@@ -172,7 +172,7 @@ func (v *ViewSet[T]) compile() (*resource[T], error) {
 		name, desc := orderTerm(term)
 		f, ok := findField(fields, name)
 		if !ok {
-			return nil, fmt.Errorf("Ordering names %q, which the model does not have", name)
+			return nil, fmt.Errorf("the model has no field %q, which Ordering names", name)
 		}
 		rs.ordering = append(rs.ordering, Order{Field: f.name, Desc: desc})
 	}

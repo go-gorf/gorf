@@ -1,0 +1,35 @@
+name: Release
+
+# A tag vX.Y.Z on main is a release. Its notes are that version's section
+# of CHANGELOG.md, so a tag with no section there fails.
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+      - name: Test
+        run: go test -race ./...
+      - name: Notes from the changelog
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          awk -v v="$version" '
+            /^## / { found = ($2 == v) ; next }
+            found { print }
+          ' CHANGELOG.md > notes.md
+          test -s notes.md || { echo "CHANGELOG.md has no section for $version"; exit 1; }
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes-file notes.md --verify-tag
+      - name: Tell the Go module proxy
+        run: curl -sf "https://proxy.golang.org/github.com/go-gorf/gorf/@v/${GITHUB_REF_NAME}.info"

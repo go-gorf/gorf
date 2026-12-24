@@ -1,0 +1,100 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Test (Go ${{ matrix.go }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        go: [stable, oldstable]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ matrix.go }}
+      - name: Formatting
+        run: test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
+      - name: Build
+        run: go build ./...
+      - name: Test
+        run: go test -race -coverprofile=coverage.out ./...
+      - name: Coverage
+        if: matrix.go == 'stable'
+        run: |
+          echo '### Test coverage' >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          go tool cover -func=coverage.out | tail -1 >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: matrix.go == 'stable'
+        with:
+          name: coverage
+          path: coverage.out
+
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+      - name: Vet
+        run: go vet ./...
+      - name: Staticcheck
+        run: go run honnef.co/go/tools/cmd/staticcheck@latest ./...
+      - name: Known vulnerabilities
+        run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+      - name: go.mod is tidy
+        run: go mod tidy && git diff --exit-code go.mod go.sum
+
+  diagram:
+    name: Architecture diagram
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+      # The committed images must be of the Draw.io file as it stands.
+      - name: The committed images are up to date
+        run: go test ./internal/diagram
+      # And the file must still export: draw it here, from the source alone.
+      - name: Export the diagram with Draw.io
+        run: |
+          mkdir -p exported
+          for theme in light dark; do
+            docker run --rm -w /data -v "$PWD:/data" rlespinasse/drawio-desktop-headless \
+              --export --format svg --embed-diagram --transparent --border 16 --theme "$theme" \
+              --output "exported/architecture-$theme.svg" docs/architecture.drawio
+          done
+      - name: What Draw.io exported is of the source too
+        run: DIAGRAM_DIR="$PWD/exported" go test -count=1 ./internal/diagram
+      - uses: actions/upload-artifact@v4
+        with:
+          name: architecture-diagram
+          path: exported/
+
+  docs:
+    name: Documentation builds
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: 3.x
+      - run: pip install -r docs/requirements.txt
+      - run: zensical build --strict

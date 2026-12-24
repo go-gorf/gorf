@@ -1,0 +1,70 @@
+site_name: Gorf
+site_description: A Django inspired REST framework for Go
+site_url: https://go-gorf.github.io/gorf/
+repo_name: go-gorf/gorf
+repo_url: https://github.com/go-gorf/gorf
+edit_uri: edit/main/docs/
+copyright: Copyright &copy; 2023 to 2026 Tom Victor
+
+nav:
+  - Home: index.md
+  - Tutorial: tutorial.md
+  - Guide:
+      - Projects and apps: apps.md
+      - ViewSets: viewsets.md
+      - Authentication and permissions: auth.md
+      - The admin: admin.md
+      - The gorf command: cli.md
+  - Architecture: architecture.md
+  - Migrating from v0.0.x: migrating.md
+  - Contributing: contributing.md
+  - API reference: https://pkg.go.dev/github.com/go-gorf/gorf
+
+exclude_docs: |
+  requirements.txt
+  *.drawio
+
+theme:
+  name: material
+  features:
+    - navigation.sections
+    - navigation.top
+    - navigation.footer
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+    - content.action.edit
+  icon:
+    repo: fontawesome/brands/github
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: teal
+      accent: teal
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: teal
+      accent: teal
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to light mode
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.superfences
+  - pymdownx.details
+  # Code shown in the guide is read from the example project, which CI
+  # builds and tests, so what the guide shows always compiles.
+  - pymdownx.snippets:
+      base_path: .
+      check_paths: true
