@@ -23,6 +23,10 @@ not editable, and validation errors beside the field they are about.
 A field tagged `json:"-"`, such as a password's hash, is neither shown
 nor changed.
 
+The pages are light or dark as the system is, and a switch at the foot of
+the sidebar (and on the sign-in page) chooses one; the choice is kept in
+the browser.
+
 ## Nothing to deploy
 
 The pages are a React app, and its built files are inside the `admin`

@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { api, ApiError, token } from "./api";
 import { Logo } from "./Logo";
+import { ThemeSwitch } from "./ThemeSwitch";
 import type { Config } from "./types";
 
 interface Props {
@@ -38,6 +39,9 @@ export function Login({ config, problem, onSignedIn }: Props) {
 
   return (
     <main className="login">
+      <div className="login-theme">
+        <ThemeSwitch />
+      </div>
       <form className="login-card" onSubmit={submit}>
         <Logo size={44} />
         <h1>{config.title}</h1>

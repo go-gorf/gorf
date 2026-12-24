@@ -3,6 +3,7 @@ import { Home } from "./Home";
 import { Logo } from "./Logo";
 import { ModelForm } from "./ModelForm";
 import { ModelList } from "./ModelList";
+import { ThemeSwitch } from "./ThemeSwitch";
 import { href, useRoute } from "./router";
 import type { Site } from "./types";
 
@@ -40,6 +41,7 @@ export function Shell({ site, onSignOut, onSessionEnded }: Props) {
           ))}
           {site.models.length === 0 && <span className="muted nav-empty">None registered</span>}
         </nav>
+        <ThemeSwitch />
         <div className="account">
           <div className="avatar" aria-hidden="true">
             {(site.user || "?").charAt(0).toUpperCase()}

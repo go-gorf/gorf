@@ -21,8 +21,9 @@
   font: 15px/1.5 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
+/* Dark, when the system is dark and light was not chosen... */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --bg: #0e1217;
     --panel: #161b22;
     --raised: #1c232c;
@@ -41,6 +42,32 @@
     --yes-soft: #0f2e1f;
     --shadow: 0 1px 2px rgb(0 0 0 / 40%), 0 12px 32px rgb(0 0 0 / 45%);
   }
+}
+
+/* ...and when dark was chosen, whatever the system is. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0e1217;
+  --panel: #161b22;
+  --raised: #1c232c;
+  --text: #e6eaf0;
+  --muted: #97a3b3;
+  --line: #262e39;
+  --line-strong: #364050;
+  --hover: #1c232c;
+  --accent: #2dd4bf;
+  --accent-hover: #5eead4;
+  --accent-soft: #10302d;
+  --accent-text: #04211e;
+  --danger: #f97066;
+  --danger-soft: #3a1512;
+  --yes: #47cd89;
+  --yes-soft: #0f2e1f;
+  --shadow: 0 1px 2px rgb(0 0 0 / 40%), 0 12px 32px rgb(0 0 0 / 45%);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
 }
 
 * {
@@ -225,6 +252,41 @@ button.wide {
   place-content: center;
   justify-items: center;
   gap: 12px;
+}
+
+.theme {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--hover);
+  border: 1px solid var(--line);
+}
+
+.theme button {
+  min-height: 26px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.theme button[aria-pressed="true"] {
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: 0 1px 2px rgb(16 24 40 / 12%);
+}
+
+.sidebar .theme {
+  align-self: center;
+  margin-bottom: 12px;
+}
+
+.login-theme {
+  position: fixed;
+  top: 16px;
+  right: 16px;
 }
 
 /* Sign in */
