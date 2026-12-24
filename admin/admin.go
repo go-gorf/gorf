@@ -348,7 +348,7 @@ func (s *Site) Routes(r *gorf.Router) {
 		// not signed in.
 		name := ""
 		if user, ok := gorf.CurrentUser(c); ok {
-			name = user.ID()
+			name = gorf.Username(user)
 		}
 		models, err := s.visible(c)
 		if err != nil {

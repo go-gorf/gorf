@@ -84,6 +84,9 @@ func (Group) TableName() string { return "gorf_groups" }
 // ID implements gorf.User.
 func (u *User) ID() string { return strconv.FormatUint(uint64(u.Model.ID), 10) }
 
+// Username is the user's email address, which is what they sign in with.
+func (u *User) Username() string { return u.Email }
+
 // IsStaff implements admin.Staff.
 func (u *User) IsStaff() bool { return (u.Staff || u.Superuser) && u.Active }
 

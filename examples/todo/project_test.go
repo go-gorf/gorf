@@ -100,6 +100,10 @@ func TestTheExampleProject(t *testing.T) {
 	if status, _ := do("GET", "/admin/api/todo", "", "X-API-Key", "key-for-the-script"); status != http.StatusForbidden {
 		t.Fatalf("the admin for the script: got %d", status)
 	}
+	// The admin greets a person by their email, not by their number.
+	if status, site := do("GET", "/admin/api", "", "Authorization", staff); status != http.StatusOK || site["user"] != "admin@example.com" {
+		t.Fatalf("the admin's site: %d %v", status, site["user"])
+	}
 	status, list := do("GET", "/admin/api/todo", "", "Authorization", staff)
 	if status != http.StatusOK || list["count"] != float64(2) {
 		t.Fatalf("the admin for staff: got %d %v", status, list)

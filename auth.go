@@ -9,6 +9,23 @@ type User interface {
 	ID() string
 }
 
+// Named is a user with a name to show people, such as an email address.
+// It is optional: a user without one is shown by ID.
+type Named interface {
+	Username() string
+}
+
+// Username is the name to show for a user: its Username if it has one
+// that is not empty, and its ID otherwise.
+func Username(user User) string {
+	if named, ok := user.(Named); ok {
+		if name := named.Username(); name != "" {
+			return name
+		}
+	}
+	return user.ID()
+}
+
 // Authenticator finds out who sent a request. It returns nil and no error
 // when the request carries nothing it understands, so that another
 // authenticator can try, and an error when it carries credentials that

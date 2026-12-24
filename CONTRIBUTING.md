@@ -50,6 +50,21 @@ source and the build together; CI builds the pages again and fails if
 they differ. `just admin-dev` serves them with hot reload against
 `just example`.
 
+The pages are tested in a browser with [Playwright](https://playwright.dev),
+in `admin/ui/e2e`. `just admin-e2e` builds the pages and the todo example,
+gives the example a superuser and a database of its own, and clicks
+through the admin in Chromium; CI does the same on every push. A change to
+what a page does gets a test there. A test finds things as a person would,
+by a label or a button's name, and makes its own data, since the tests
+share one database.
+
+## The gorf command
+
+`just install` installs `gorf` from your checkout into Go's bin folder
+(`go env GOPATH`/bin, which must be on your `PATH`); run it again after a
+change. `just manage createsuperuser you@example.com` runs a command of
+the example's.
+
 ## The architecture diagram
 
 `docs/img/architecture-light.svg` and `architecture-dark.svg` are exported

@@ -84,6 +84,37 @@ jobs:
             exit 1
           fi
 
+  admin-e2e:
+    name: Admin in a browser
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: admin/ui/package-lock.json
+      # Playwright runs the todo example, with the pages as they are
+      # committed in admin/dist, and clicks through the admin in Chromium.
+      - name: Install Playwright
+        working-directory: admin/ui
+        run: npm ci && npx playwright install --with-deps chromium
+      - name: Click through the admin
+        working-directory: admin/ui
+        run: npx playwright test
+      - name: Keep the report of a failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: |
+            admin/ui/playwright-report
+            admin/ui/test-results
+          retention-days: 7
+
   diagram:
     name: Architecture diagram
     runs-on: ubuntu-latest

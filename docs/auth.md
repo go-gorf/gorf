@@ -156,6 +156,12 @@ project, signs a script in by an API key:
 gorf.Settings{Authenticators: []gorf.Authenticator{tokens, apiKeys{key: machine("script")}}}
 ```
 
+A user is anything with an `ID() string`. Give yours a `Username() string`
+too and that is what people are shown, in the admin's greeting for one;
+`gorf.Username(user)` returns it, or the ID where there is none. Local
+users are shown by their email, and a token's user by its `email` or
+`preferred_username` claim.
+
 ## Permissions
 
 A permission is a function that allows an action or says why not:

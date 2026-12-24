@@ -246,3 +246,20 @@ func TestSign(t *testing.T) {
 		t.Error("a JWT that only has public keys signed a token")
 	}
 }
+
+func TestTokenUserIsNamedByItsEmailClaim(t *testing.T) {
+	for _, c := range []struct {
+		claims jwt.MapClaims
+		want   string
+	}{
+		{jwt.MapClaims{"email": "maria@example.com", "preferred_username": "maria"}, "maria@example.com"},
+		{jwt.MapClaims{"preferred_username": "maria"}, "maria"},
+		{jwt.MapClaims{"email": 3}, "sub-1"},
+		{jwt.MapClaims{}, "sub-1"},
+	} {
+		user := &TokenUser{Subject: "sub-1", Claims: c.claims}
+		if got := gorf.Username(user); got != c.want {
+			t.Errorf("%v: got %q, want %q", c.claims, got, c.want)
+		}
+	}
+}

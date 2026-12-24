@@ -1,1 +1,4 @@
 node_modules/
+e2e/.run/
+test-results/
+playwright-report/

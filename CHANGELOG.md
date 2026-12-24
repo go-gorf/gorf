@@ -6,6 +6,15 @@ Notable changes to gorf. The format follows
 
 ## Unreleased
 
+- Fixed: the admin greeted a signed-in user by their number ("Welcome,
+  1"). It now shows their email. A user type of your own can say what to
+  show with a `Username() string` method (`gorf.Named`); without one it
+  is shown by ID.
+- The admin's pages are tested in a browser with Playwright
+  (`just admin-e2e`), in CI too.
+- `just install` installs the `gorf` command from a checkout, and
+  `just manage` runs a command of the example's.
+
 - The admin's list has one toolbar, with the search box and a switch for
   each filter; "Delete selected" is in a bar that appears once rows are
   ticked, in place of Django's action menu; and the number of objects is

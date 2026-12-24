@@ -135,3 +135,24 @@ func TestOneAuthenticatorRefusingLeavesTheNextToDecide(t *testing.T) {
 		t.Errorf("no key: got %d", status)
 	}
 }
+
+// named is a user with a name to show.
+type named struct{ id, name string }
+
+func (n named) ID() string       { return n.id }
+func (n named) Username() string { return n.name }
+
+func TestUsernameIsTheNameAUserGivesElseTheirID(t *testing.T) {
+	for _, c := range []struct {
+		user gorf.User
+		want string
+	}{
+		{named{"7", "maria@example.com"}, "maria@example.com"},
+		{named{"7", ""}, "7"},
+		{holder{}, "holder"},
+	} {
+		if got := gorf.Username(c.user); got != c.want {
+			t.Errorf("%#v: got %q, want %q", c.user, got, c.want)
+		}
+	}
+}

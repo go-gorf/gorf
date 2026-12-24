@@ -46,9 +46,22 @@ admin:
 admin-dev:
     cd admin/ui && npm install && npm run dev
 
+# Click through the admin in a browser with Playwright (needs Node and Go; the first run downloads Chromium).
+admin-e2e: admin
+    cd admin/ui && npx playwright install chromium && npx playwright test
+
 # Fail if admin/dist is not what admin/ui builds to.
 admin-check: admin
     @test -z "$(git status --porcelain admin/dist)" || (git status --short admin/dist && echo "admin/dist is not what admin/ui builds to; commit it" && exit 1)
+
+# Install the gorf command from this checkout into Go's bin folder; run it again after a change.
+install:
+    go install ./cmd/gorf
+    @echo "Installed $(go env GOPATH)/bin/gorf, which must be on your PATH."
+
+# Run a command of the example's, e.g. `just manage createsuperuser you@example.com`.
+manage *args:
+    cd examples/todo && go run . {{args}}
 
 # Run the example project.
 example:

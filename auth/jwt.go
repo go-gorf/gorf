@@ -49,6 +49,17 @@ type TokenUser struct {
 // ID returns the token's subject.
 func (u *TokenUser) ID() string { return u.Subject }
 
+// Username is the token's email or preferred_username claim, if it has
+// one, so that a person is shown by a name they know.
+func (u *TokenUser) Username() string {
+	for _, claim := range []string{"email", "preferred_username"} {
+		if name, ok := u.Claims[claim].(string); ok && name != "" {
+			return name
+		}
+	}
+	return ""
+}
+
 // IsStaff reports whether the token carries the claim "staff": true, which
 // lets its user into the admin. Only whoever signs the tokens can set it.
 func (u *TokenUser) IsStaff() bool {
