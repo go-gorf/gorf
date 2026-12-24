@@ -71,7 +71,7 @@ func newAPI(t *testing.T, change func(*gorf.ViewSet[Todo])) *api {
 	app := &gorf.BaseApp{Title: "todos", RoutesFunc: func(r *gorf.Router) {
 		todos.Register(r.Group("/api"), "/todos")
 	}}
-	p, err := gorf.New(gorf.Settings{Title: "Test", Authenticators: []gorf.Authenticator{tokenAuth{}}}, app)
+	p, err := gorf.New(gorf.Settings{Title: "Test", Authenticators: []gorf.Authenticator{permAuth{}, tokenAuth{}}}, app)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -33,24 +33,37 @@ func CurrentUser(c *gin.Context) (User, bool) {
 }
 
 // Authentication is middleware that tries each authenticator in turn and
-// records the first user found. Wrong credentials end the request with a
-// 401. A request with no credentials goes on without a user: whether that
-// is allowed is for a Permission to say.
+// records the first user found. A request whose credentials every
+// authenticator that understood them refused ends with a 401, with the
+// first one's reason. A request with no credentials goes on without a
+// user: whether that is allowed is for a Permission to say.
+//
+// One authenticator refusing does not end the request, because two may
+// read the same header: a project's own tokens and an outside provider's
+// are both bearer tokens, and each refuses the other's.
 //
 // Everything about one request is kept in its own gin.Context, never on
 // the authenticator, which is shared by all requests.
 func Authentication(authenticators ...Authenticator) gin.HandlerFunc {
 	return func(c *gin.Context) {
+		var refused error
 		for _, a := range authenticators {
 			user, err := a.Authenticate(c)
 			if err != nil {
-				Fail(c, err)
-				return
+				if refused == nil {
+					refused = err
+				}
+				continue
 			}
 			if user != nil {
 				SetUser(c, user)
-				break
+				c.Next()
+				return
 			}
+		}
+		if refused != nil {
+			Fail(c, refused)
+			return
 		}
 		c.Next()
 	}

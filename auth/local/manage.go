@@ -10,6 +10,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/go-gorf/gorf"
 	"golang.org/x/term"
 )
 
@@ -30,6 +31,8 @@ import (
 //	createuser <email> [--staff] [--name <name>]
 //	createsuperuser <email> [--name <name>]
 //	changepassword <email>
+//	creategroup <name> [permission ...]
+//	addtogroup <email> <group>
 //
 // A password is never an argument, where the shell would keep it. At a
 // terminal it is asked for twice without being shown; otherwise one line
@@ -45,6 +48,28 @@ func (a *App) Manage(ctx context.Context, args []string, in io.Reader, out io.Wr
 		return true, a.createUserCommand(ctx, args[1:], in, out, true)
 	case "changepassword":
 		return true, a.changePasswordCommand(ctx, args[1:], in, out)
+	case "creategroup":
+		if len(args) < 2 {
+			return true, errors.New("usage: creategroup <name> [permission ...]")
+		}
+		group, err := a.CreateGroup(ctx, args[1], args[2:]...)
+		if err != nil {
+			return true, err
+		}
+		fmt.Fprintf(out, "Created the group %s with %d permissions.\n", group.Name, len(group.Permissions))
+		return true, nil
+	case "addtogroup":
+		if len(args) != 3 {
+			return true, errors.New("usage: addtogroup <email> <group>")
+		}
+		if err := a.AddToGroup(ctx, args[1], args[2]); err != nil {
+			if errors.Is(err, gorf.ErrNotFound) {
+				return true, fmt.Errorf("there is no user %s, or no group %s", normalize(args[1]), args[2])
+			}
+			return true, err
+		}
+		fmt.Fprintf(out, "%s is in the group %s.\n", normalize(args[1]), args[2])
+		return true, nil
 	}
 	return false, nil
 }

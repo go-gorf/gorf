@@ -17,6 +17,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/mail"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -33,7 +34,7 @@ import (
 // User is someone who can sign in.
 type User struct {
 	gormi.Model
-	Email string `json:"email" gorm:"uniqueIndex;not null" binding:"required,email"`
+	Email string `json:"email" gorm:"uniqueIndex;not null" binding:"required"`
 	Name  string `json:"name"`
 	// Staff may use the admin.
 	Staff bool `json:"staff"`
@@ -43,9 +44,42 @@ type User struct {
 	// Active is false for an account that may no longer sign in. Its
 	// tokens stop working at once.
 	Active bool `json:"active"`
+	// Groups are the names of the groups the user is in, and Permissions
+	// the names of the permissions given to the user alone. What a user
+	// may do is both together; see HasPerm.
+	Groups      []string `json:"groups" gorm:"serializer:json"`
+	Permissions []string `json:"permissions" gorm:"serializer:json"`
+	// Subject says who the user is at an outside provider, for one who
+	// signs in there and has no password here; see Accept.
+	Subject *string `json:"subject" gorm:"uniqueIndex" gorf:"readonly"`
 	// PasswordHash is never sent to clients nor taken from them.
 	PasswordHash string `json:"-"`
+
+	// granted is what the user's groups allow, read when a request is
+	// signed in.
+	granted map[string]bool
 }
+
+// HasPerm implements gorf.PermissionHolder, as Django's has_perm does: an
+// active superuser has every permission; anyone else has those given to
+// them and those of their groups. An inactive user has none.
+func (u *User) HasPerm(perm string) bool {
+	if !u.Active {
+		return false
+	}
+	return u.Superuser || u.granted[perm] || slices.Contains(u.Permissions, perm)
+}
+
+// Group is a set of permissions that users are put in to be given them
+// together: a role.
+type Group struct {
+	gormi.Model
+	Name        string   `json:"name" gorm:"uniqueIndex;not null" binding:"required"`
+	Permissions []string `json:"permissions" gorm:"serializer:json"`
+}
+
+// TableName keeps the table's name apart from an app's own "groups".
+func (Group) TableName() string { return "gorf_groups" }
 
 // ID implements gorf.User.
 func (u *User) ID() string { return strconv.FormatUint(uint64(u.Model.ID), 10) }
@@ -61,8 +95,10 @@ func (User) TableName() string { return "gorf_users" }
 
 // App is the users app.
 type App struct {
-	// Repo stores the users; register it with the admin to manage them.
-	Repo *gormi.Repository[User]
+	// Repo stores the users and Groups the groups. Admin registers both
+	// with an admin site.
+	Repo   *gormi.Repository[User]
+	Groups *gormi.Repository[Group]
 	// TokenLifetime is how long a sign-in lasts; 12 hours unless set.
 	TokenLifetime time.Duration
 	// Path is where the app's routes are served; "/auth" unless set.
@@ -82,7 +118,11 @@ func New(db *gorm.DB, tokens *auth.JWT) (*App, error) {
 	if err != nil {
 		return nil, err
 	}
-	app := &App{Repo: repo, db: db, tokens: tokens}
+	groups, err := gormi.NewRepository[Group](db)
+	if err != nil {
+		return nil, err
+	}
+	app := &App{Repo: repo, Groups: groups, db: db, tokens: tokens}
 	tokens.LoadUser = app.userOf
 	return app, nil
 }
@@ -92,7 +132,7 @@ func (a *App) Name() string { return "users" }
 
 // Setup creates or updates the users' table.
 func (a *App) Setup(*gorf.Project) error {
-	return a.db.AutoMigrate(&User{})
+	return a.db.AutoMigrate(&User{}, &Group{})
 }
 
 // Routes serves POST /auth/login, GET /auth/me and POST /auth/password.
@@ -209,7 +249,27 @@ func (a *App) userOf(ctx context.Context, claims jwt.MapClaims) (gorf.User, erro
 	if !user.Active {
 		return nil, gorf.ErrNotFound
 	}
-	return user, nil
+	return user, a.grant(ctx, user)
+}
+
+// grant reads what the user's groups allow, so that HasPerm can answer
+// without the database.
+func (a *App) grant(ctx context.Context, user *User) error {
+	user.granted = nil
+	if len(user.Groups) == 0 {
+		return nil
+	}
+	var groups []Group
+	if err := a.db.WithContext(ctx).Where("name IN ?", user.Groups).Find(&groups).Error; err != nil {
+		return err
+	}
+	user.granted = map[string]bool{}
+	for _, group := range groups {
+		for _, perm := range group.Permissions {
+			user.granted[perm] = true
+		}
+	}
+	return nil
 }
 
 func (a *App) byEmail(ctx context.Context, email string) (*User, error) {

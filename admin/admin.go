@@ -41,6 +41,12 @@ type Options struct {
 	// sign-in page asks for an access token instead, for projects whose
 	// tokens come from somewhere else.
 	Login Login
+	// Disabled leaves the whole site out: no pages and no API, so every
+	// address under Path is answered 404. It is for switching the admin
+	// off where a project runs live, from a setting:
+	//
+	//	admin.Options{Disabled: os.Getenv("ADMIN") == "off"}
+	Disabled bool
 }
 
 // Site is the admin app. Make one with New and add models with Register.
@@ -60,9 +66,27 @@ type model struct {
 	// Sortable are the fields the list can be ordered by.
 	Sortable []string `json:"sortable"`
 	// List are the fields shown as the list's columns.
-	List  []string `json:"list"`
-	mount func(r *gorf.Router, permissions []gorf.Permission)
+	List []string `json:"list"`
+	// Choices are the values a field can be given, for the fields that
+	// have a fixed set. Can says what this user may do with the model.
+	// Both are worked out for each request.
+	Choices map[string][]string `json:"choices,omitempty"`
+	Can     *can                `json:"can,omitempty"`
+
+	perm    string
+	choices map[string]Choices
+	mount   func(r *gorf.Router, permissions []gorf.Permission)
 }
+
+// can says which of a model's actions a user is allowed.
+type can struct {
+	Add    bool `json:"add"`
+	Change bool `json:"change"`
+	Delete bool `json:"delete"`
+}
+
+// Choices returns the values a field can be given.
+type Choices func(ctx context.Context) ([]string, error)
 
 // New returns an admin site with no models yet.
 func New(options Options) *Site {
@@ -109,6 +133,14 @@ type ModelOptions struct {
 	SearchFields []string
 	// PageSize is how many objects a page of the list holds; 25 unless set.
 	PageSize int
+	// Permission is the model's name in permissions: with "todo" a user
+	// needs view_todo, add_todo, change_todo and delete_todo. Unless set
+	// it is the model's name in lower case, as in Django.
+	Permission string
+	// Choices give a field a fixed set of values, by JSON name. A field
+	// that is a list is then drawn as boxes to tick, and any other as a
+	// menu. The values are asked for each time the pages are opened.
+	Choices map[string]Choices
 }
 
 // Register adds a model to the site. It panics if the model is registered
@@ -153,6 +185,14 @@ func Register[T any](site *Site, repo gorf.Repository[T], options ...ModelOption
 	if opts.ListFields == nil {
 		opts.ListFields = plain[:min(len(plain), 6)]
 	}
+	if opts.Permission == "" {
+		opts.Permission = strings.ReplaceAll(slug, "-", "")
+	}
+	for name := range opts.Choices {
+		if !hasField(fields, name) {
+			panic(fmt.Sprintf("admin: model %q: Choices names %q, which it does not have", opts.Name, name))
+		}
+	}
 	for _, name := range opts.ListFields {
 		if !hasField(fields, name) {
 			panic(fmt.Sprintf("admin: model %q: ListFields names %q, which it does not have", opts.Name, name))
@@ -166,17 +206,80 @@ func Register[T any](site *Site, repo gorf.Repository[T], options ...ModelOption
 		Search:   len(opts.SearchFields) > 0,
 		Sortable: sortable,
 		List:     opts.ListFields,
+		perm:     opts.Permission,
+		choices:  opts.Choices,
 		mount: func(r *gorf.Router, permissions []gorf.Permission) {
 			(&gorf.ViewSet[T]{
 				Repo:         repo,
 				Name:         opts.Name,
-				Permissions:  permissions,
+				Permissions:  append(permissions[:len(permissions):len(permissions)], modelPermission(opts.Permission)),
 				PageSize:     opts.PageSize,
 				SearchFields: opts.SearchFields,
 				OrderFields:  sortable,
 			}).Register(r, "/"+slug)
 		},
 	})
+}
+
+// modelPermission asks a user who holds named permissions for the one the
+// action needs. A user of a type that holds none is let through: being
+// allowed into the site is then all there is to decide.
+func modelPermission(model string) gorf.Permission {
+	return func(c *gin.Context, action gorf.Action) error {
+		if !allowed(c, action, model) {
+			return gorf.Forbidden("you do not have the permission " + gorf.PermissionName(action, model))
+		}
+		return nil
+	}
+}
+
+func allowed(c *gin.Context, action gorf.Action, model string) bool {
+	user, _ := gorf.CurrentUser(c)
+	holder, ok := user.(gorf.PermissionHolder)
+	return !ok || holder.HasPerm(gorf.PermissionName(action, model))
+}
+
+// Permissions lists the names of the permissions of every model
+// registered so far, four for each: view, add, change and delete.
+func (s *Site) Permissions() []string {
+	var out []string
+	for _, m := range s.models {
+		for _, action := range []gorf.Action{gorf.ActionList, gorf.ActionCreate, gorf.ActionUpdate, gorf.ActionDelete} {
+			out = append(out, gorf.PermissionName(action, m.perm))
+		}
+	}
+	return out
+}
+
+// visible is the models as one user sees them: those they may view, each
+// with what they may do to it and the choices of its fields.
+func (s *Site) visible(c *gin.Context) ([]model, error) {
+	out := []model{}
+	for _, m := range s.models {
+		if !allowed(c, gorf.ActionList, m.perm) {
+			continue
+		}
+		m.Can = &can{
+			Add:    allowed(c, gorf.ActionCreate, m.perm),
+			Change: allowed(c, gorf.ActionUpdate, m.perm),
+			Delete: allowed(c, gorf.ActionDelete, m.perm),
+		}
+		if len(m.choices) > 0 {
+			m.Choices = map[string][]string{}
+			for field, choices := range m.choices {
+				values, err := choices(c.Request.Context())
+				if err != nil {
+					return nil, err
+				}
+				if values == nil {
+					values = []string{}
+				}
+				m.Choices[field] = values
+			}
+		}
+		out = append(out, m)
+	}
+	return out, nil
 }
 
 func hasField(fields []gorf.Field, name string) bool {
@@ -218,6 +321,9 @@ func (s *Site) Setup(*gorf.Project) error { return nil }
 // the API, which the permissions guard. None of it is in the project's
 // OpenAPI document.
 func (s *Site) Routes(r *gorf.Router) {
+	if s.options.Disabled {
+		return
+	}
 	site := r.Undocumented().Group(s.options.Path)
 	s.pages(site)
 
@@ -235,7 +341,12 @@ func (s *Site) Routes(r *gorf.Router) {
 		if user, ok := gorf.CurrentUser(c); ok {
 			name = user.ID()
 		}
-		c.JSON(http.StatusOK, gin.H{"title": s.options.Title, "user": name, "models": s.models})
+		models, err := s.visible(c)
+		if err != nil {
+			gorf.Fail(c, err)
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"title": s.options.Title, "user": name, "models": models})
 	})
 	for _, m := range s.models {
 		m.mount(api, s.options.Permissions)
