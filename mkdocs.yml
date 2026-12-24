@@ -16,7 +16,6 @@ nav:
       - The admin: admin.md
       - The gorf command: cli.md
   - Architecture: architecture.md
-  - Migrating from v0.0.x: migrating.md
   - Contributing: contributing.md
   - API reference: https://pkg.go.dev/github.com/go-gorf/gorf
 

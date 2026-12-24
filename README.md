@@ -134,13 +134,6 @@ is in [examples/todo](examples/todo):
 go run ./examples/todo
 ```
 
-## Coming from v0.0.x
-
-Version 0.1 is a rewrite and nothing of the old API is left; see
-[Migrating from v0.0.x](https://go-gorf.github.io/gorf/migrating/). The
-`auth`, `admin`, `gorf-cli` and template repositories are now packages of
-this one.
-
 ## Contributing
 
 Issues and pull requests are welcome; [CONTRIBUTING.md](CONTRIBUTING.md) says
