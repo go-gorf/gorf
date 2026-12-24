@@ -39,9 +39,9 @@ func TestProject(t *testing.T) {
 	if got := goFiles(t, root); got != 5 {
 		t.Errorf("wrote %d Go files, want 5", got)
 	}
-	main, _ := os.ReadFile(filepath.Join(root, "project.go"))
+	main, _ := os.ReadFile(filepath.Join(root, "settings.go"))
 	if !strings.Contains(string(main), `"example.com/acme/shop/apps/notes"`) {
-		t.Errorf("project.go does not import the app by the module's path:\n%s", main)
+		t.Errorf("settings.go does not import the app by the module's path:\n%s", main)
 	}
 	mod, _ := os.ReadFile(filepath.Join(root, "go.mod"))
 	if !strings.HasPrefix(string(mod), "module example.com/acme/shop\n") {
@@ -212,7 +212,7 @@ func TestAProjectForDynamoDB(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, file := range []string{"main.go", "project.go", "project_test.go", "README.md", "apps/notes/app.go", "apps/notes/models.go"} {
+	for _, file := range []string{"main.go", "settings.go", "settings_test.go", "README.md", "apps/notes/app.go", "apps/notes/models.go"} {
 		text, err := os.ReadFile(filepath.Join(root, file))
 		if err != nil {
 			t.Fatal(err)

@@ -3,15 +3,25 @@ package main
 import (
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"testing"
 
-	"github.com/go-gorf/gorf/dynamo"
+	"github.com/glebarez/sqlite"
+	"github.com/go-gorf/gorf"
+	"gorm.io/gorm"
 )
 
-// The project starts and answers. Its tables are kept in memory here, so
-// the test needs no DynamoDB. Add tests for your own apps beside it.
+// The project starts and answers. Add tests for your own apps beside it.
 func TestTheProjectStarts(t *testing.T) {
-	project, _, err := newProject(dynamo.NewMemory(), []byte("a-secret-for-tests-of-32-bytes-or-more"), "")
+	db, err := gorm.Open(sqlite.Open(filepath.Join(t.TempDir(), "test.sqlite")), &gorm.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg, _, err := settings(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	project, err := gorf.New(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}

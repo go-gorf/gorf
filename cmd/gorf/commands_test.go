@@ -39,7 +39,7 @@ func TestInitAndApp(t *testing.T) {
 		t.Fatal(err, out)
 	}
 	if !strings.Contains(out, "orders.New(db)") {
-		t.Errorf("app does not say what to add to project.go:\n%s", out)
+		t.Errorf("app does not say what to add to settings.go:\n%s", out)
 	}
 
 	if _, err := run(t, dir, "startproject", "shop", "--no-tidy"); err == nil {
@@ -68,7 +68,7 @@ func TestAProjectAndAnAppForDynamoDB(t *testing.T) {
 		t.Fatal(err, out)
 	}
 	if !strings.Contains(out, "orders.New(client, table)") {
-		t.Errorf("app does not say what to add to project.go:\n%s", out)
+		t.Errorf("app does not say what to add to settings.go:\n%s", out)
 	}
 	for _, args := range [][]string{{"startproject", "other", "--store", "mongodb", "--no-tidy"}, {"startapp", "other", "--store", "mongodb"}} {
 		if _, err := run(t, dir, args...); err == nil {

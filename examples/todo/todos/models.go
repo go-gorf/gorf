@@ -18,7 +18,4 @@ type Todo struct {
 	Priority int        `json:"priority" binding:"min=0,max=5"`
 	Due      *time.Time `json:"due"`
 	Owner    string     `json:"owner"`
-	// List is the id of the list the todo is in, from the lists app;
-	// zero is none.
-	List uint `json:"list"`
 }

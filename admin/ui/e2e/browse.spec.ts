@@ -89,18 +89,19 @@ test("signing in to the admin signs in to the browsable API, and to a plain link
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByRole("button", { name: "Log out" })).toBeVisible();
 
-  // Lists are for whoever is signed in: the page knows who that is.
-  await page.goto("/api/lists");
+  // The browsable API knows who that is, without asking again.
+  await page.goto("/api/todos");
   await expect(page.getByText("HTTP 200 OK")).toBeVisible();
   await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
 
-  // The same address as plain JSON, which the page's own token never reached.
-  const plain = await page.request.get("/api/lists?format=json");
-  expect(plain.status()).toBe(200);
+  // So does a plain request, which the page's own token never reached:
+  // the admin's API is for staff only.
+  expect((await page.request.get("/admin/api")).status()).toBe(200);
 
   // Signing out here signs out of the admin too.
   await page.getByRole("button", { name: "Sign out" }).click();
-  await expect(page.getByText("HTTP 401 Unauthorized")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
+  expect((await page.request.get("/admin/api")).status()).toBe(401);
   await page.goto("/admin");
   await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
 });

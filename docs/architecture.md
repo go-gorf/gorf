@@ -17,8 +17,8 @@ repository for GORM and `dynamo` the one for DynamoDB; a store says what it
 can do, and the ViewSet and the admin ask it for no more. Each ViewSet registered on the project's router is
 also described in the OpenAPI document.
 
-Two apps that come with gorf serve pages from inside the program: the
-[admin](admin.md), a React app, and the [browsable API](browse.md), which
+The [admin](admin.md) serves pages from inside the program: a React app
+for managing the models, and with it the [browsable API](browse.md), which
 answers a browser's request for an API route with a page and leaves every
 other request alone.
 

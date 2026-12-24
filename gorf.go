@@ -9,21 +9,32 @@ package gorf
 import (
 	"fmt"
 	"net/http"
+	"os"
 	"reflect"
+	"slices"
 
 	"github.com/gin-gonic/gin"
 )
+
+// EnvAddr is the environment variable that says where a project listens,
+// such as "localhost:9000". It is gorf's own, the same in every project.
+const EnvAddr = "GORF_ADDR"
 
 // Settings is what a project is built from. The zero value works.
 type Settings struct {
 	// Title and Version name the API in its OpenAPI document.
 	Title   string
 	Version string
-	// Addr is where Run listens. It defaults to ":8080".
+	// Addr is where Run listens. Unless set, it is what the environment
+	// variable GORF_ADDR says, and ":8080" without one.
 	Addr string
 	// Authenticators find out who sent a request. They are tried in order
 	// on every request; see Authentication.
 	Authenticators []Authenticator
+	// Apps are the project's installed apps, as INSTALLED_APPS are a
+	// Django project's. They are set up, and their routes registered,
+	// in this order.
+	Apps []App
 	// Middleware runs on every request, after the authenticators.
 	Middleware []gin.HandlerFunc
 	// DisableDocs leaves out /openapi.json and /docs.
@@ -47,14 +58,20 @@ type Project struct {
 	custom   map[reflect.Type]any
 }
 
-// New builds a project: it sets every app up, in the order given, and
-// registers its routes. An app that cannot be set up fails the whole project.
-func New(settings Settings, apps ...App) (*Project, error) {
+// New builds a project from its settings: it sets every app up, in the
+// order given, and registers its routes. An app that cannot be set up
+// fails the whole project. Apps given here come after Settings.Apps,
+// which is handy in a test.
+func New(settings Settings, more ...App) (*Project, error) {
+	apps := append(slices.Clone(settings.Apps), more...)
 	if settings.Title == "" {
 		settings.Title = "Gorf API"
 	}
 	if settings.Version == "" {
 		settings.Version = "0.1.0"
+	}
+	if settings.Addr == "" {
+		settings.Addr = os.Getenv(EnvAddr)
 	}
 	if settings.Addr == "" {
 		settings.Addr = ":8080"

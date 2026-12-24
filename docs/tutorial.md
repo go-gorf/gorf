@@ -1,8 +1,8 @@
 # Tutorial
 
-This walks through a to-do API that uses most of gorf: two apps, a
-serializer, users with groups and permissions, an admin, a browsable API
-and a choice of store. The finished project is
+This walks through a to-do API: one model with its REST resource, a
+serializer, users who sign in, an admin and a browsable API, kept in a
+SQLite file. The finished project is
 [examples/todo](https://github.com/go-gorf/gorf/tree/main/examples/todo);
 every listing on this page is read from it, and it is built and tested with
 gorf itself, so what you read here compiles.
@@ -42,82 +42,46 @@ An app has a name, sets itself up, and registers its routes.
 ```
 
 `Routes` registers a `ViewSet`, which is the whole REST resource: anyone
-may read the todos, and only a signed-in user may change them. The app is
-given a `gorf.Repository` and never learns which database is behind it; it
-asks what the store can do before it offers sorting.
-
-The last route is not a ViewSet. It is a plain Gin handler, guarded by
-`gorf.Require` with the same permissions a ViewSet takes, and its errors
-are gorf's own, so a client is answered there as everywhere else.
+may read the todos, and only a signed-in user may change them. `Setup`
+makes the table. The todos are kept through `gormi`, the store for GORM;
+[choosing a store](stores.md) has the others.
 
 The ViewSet's serializer says what the tags cannot: who owns a todo, which
-clients see and never set; whether it is overdue, which is worked out; a
-rule about two fields at once; and that a todo goes in no list but one of
-its maker's. It is optional, and [ViewSets](viewsets.md#serializers) has
+clients see and never set; whether it is overdue, which is worked out;
+and a rule about two fields at once. It is optional, and [ViewSets](viewsets.md#serializers) has
 the whole of it.
 
 ```go title="todos/serializer.go"
 --8<-- "examples/todo/todos/serializer.go:10:"
 ```
 
-## 4. A second app, with permissions
+## 4. The settings
 
-Todos are public. Lists are not: a list is seen by its owner alone, and
-only by users whose groups allow it.
+What the project is made of is in `settings.go`, as it is in
+`settings.py` in Django: its name, who signs its requests in, and its
+installed apps.
 
-```go title="lists/app.go"
---8<-- "examples/todo/lists/app.go:12:"
+```go title="settings.go"
+--8<-- "examples/todo/settings.go:12:"
 ```
 
-Four things are shown here:
+Users are kept by the [`local`](auth.md#local-users) app, whose tokens
+the authenticator reads. The [admin](admin.md) manages every model, and
+comes with the [browsable API](browse.md).
 
-- **Permissions** say which actions a user may take at all.
-  `gorf.ModelPermissions("list")` asks for `view_list`, `add_list`,
-  `change_list` and `delete_list`, which a user holds through their
-  [groups](auth.md#groups-and-permissions).
-- **Scope** says which objects those actions reach, as `get_queryset` does
-  in Django REST framework: the filters it returns are added to every
-  list, and an object outside them is not found.
-- **Settings of the app's own** are a type of its own. The project puts a
-  value in `gorf.Settings.Custom` and the app asks for it by type.
-- **A wrapped repository** adds a rule about storing: here, how many lists
-  a user may have.
-
-## 5. The stores
-
-The project decides where everything is kept, and hands each app its
-repository. The same models go in a SQLite file through GORM or in
-DynamoDB tables; [choosing a store](stores.md) says how they differ.
-
-```go title="stores.go"
---8<-- "examples/todo/stores.go:20:"
-```
-
-## 6. The project
-
-```go title="project.go"
---8<-- "examples/todo/project.go:13:"
-```
-
-`gorf.New` takes the settings and the apps. Users are kept by the
-[`local`](auth.md#local-users) app, whose tokens the first authenticator
-reads; users of an [outside provider](auth.md) are let in by the second;
-a script can use an [API key](auth.md#your-own-authenticator) instead. The
-[admin](admin.md) manages every model, and [`browse`](browse.md) makes the
-API browsable.
-
-`main.go` reads the environment, picks the store and starts the project.
+`main.go` opens the database and starts the project. It reads nothing
+from the environment: [gorf does](apps.md#what-the-environment-decides).
 On a first run it also gives the project something to look at:
 
 ```go title="seed.go"
---8<-- "examples/todo/seed.go:12:"
+--8<-- "examples/todo/seed.go:11:"
 ```
 
 ```go title="main.go"
---8<-- "examples/todo/main.go:35:"
+--8<-- "examples/todo/main.go:28:"
 ```
 
-## 7. Try it
+## 5. Try it
 
 ```bash
 go run .
@@ -168,49 +132,10 @@ And the list can be filtered, searched, sorted and paged:
 curl 'localhost:8080/api/todos?done=false&search=docs&ordering=-priority&page_size=10'
 ```
 
-### Groups and lists
-
-A new user is in no group, and so may not use lists at all:
-
-```bash
-gorf createuser maria@example.com
-gorf addtogroup maria@example.com members
-```
-
-Maria, signed in, now keeps lists of her own, puts todos in them and asks
-how one stands. Nobody else's request finds her list:
-
-```bash
-curl -X POST localhost:8080/api/lists -H "Authorization: Bearer $MARIA" -d '{"name": "Home"}'
-curl -X POST localhost:8080/api/todos -H "Authorization: Bearer $MARIA" -d '{"title": "Water the plants", "list": 1}'
-curl localhost:8080/api/lists/1/summary -H "Authorization: Bearer $MARIA"
-```
-
-```json
-{"list": "Home", "open": 1, "done": 0, "overdue": 0}
-```
-
 Open <http://localhost:8080/docs> for the whole API, and
 <http://localhost:8080/admin> for the [admin](admin.md): sign in with the
-superuser's email and password to manage the todos, lists, users and
-groups.
+superuser's email and password to manage the todos, users and groups.
+Signed in there, you are signed in to the browsable API too.
 
-### Another store, another sign-in
-
-Both are settings, and the apps are the same code:
-
-```bash
-docker run -p 8000:8000 amazon/dynamodb-local
-```
-
-```bash
-TODO_STORE=dynamodb DYNAMODB_ENDPOINT=http://localhost:8000 go run .
-```
-
-```bash
-TODO_OIDC_ISSUER=https://accounts.google.com TODO_OIDC_AUDIENCE=<your client id> go run .
-```
-
-With the first, lists are paged by cursor and are not sorted. With the
-second, someone who signs in with Google gets a user here on their first
-request, to put in a group like any other.
+To let people sign in with Google, Auth0, Keycloak or Cognito instead,
+see [authentication](auth.md).

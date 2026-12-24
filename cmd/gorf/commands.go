@@ -96,7 +96,7 @@ Run it from the project's apps directory.`,
 				made = args[0] + ".New(client, table), with a table of its own,"
 			}
 			fmt.Fprintf(cmd.OutOrStdout(),
-				"Wrote the app %s.\nIn project.go, import it, make it with %s add it to the apps in newProject and register its Repo with the admin.\n", root, made)
+				"Wrote the app %s.\nIn settings.go, import it, make it with %s add it to Apps and register its Repo with the admin.\n", root, made)
 			return nil
 		},
 	}
@@ -110,8 +110,8 @@ func newRun() *cobra.Command {
 		Use:   "runserver [-- arguments for the project]",
 		Short: "Run the project in the current directory (go run .)",
 		Long: `Run the project in the current directory, as go run . does. Where it
-listens is the project's own setting: a project from startproject reads
-ADDR, such as ADDR=localhost:9000.`,
+listens is GORF_ADDR, such as GORF_ADDR=localhost:9000, unless the project
+says otherwise.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return goCommand(cmd, ".", append([]string{"run", "."}, args...)...)
 		},

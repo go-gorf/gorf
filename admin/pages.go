@@ -12,9 +12,10 @@ import (
 	"github.com/go-gorf/gorf"
 )
 
-// dist is the React app in ui, as `just admin` builds it. It is committed,
-// because installing a Go module runs no build; CI fails when it is not
-// what ui builds to.
+// dist is the React project in ui, as `just admin` builds it: the admin's
+// page, the browsable API's, and the scripts and styles they share. It
+// is committed, because installing a Go module runs no build; CI fails
+// when it is not what ui builds to.
 //
 //go:embed all:dist
 var dist embed.FS
@@ -25,12 +26,28 @@ var dist embed.FS
 // names a model's pages can have.
 var reserved = []string{"api", "assets"}
 
-func (s *Site) pages(site *gorf.Router) {
+// files is what was built.
+func files() fs.FS {
 	files, err := fs.Sub(dist, "dist")
 	if err != nil {
 		panic(err)
 	}
-	index, err := fs.ReadFile(files, "index.html")
+	return files
+}
+
+// assets serves the scripts and styles a page asks for.
+func assets() gin.HandlerFunc {
+	server := http.FileServer(http.FS(files()))
+	return func(c *gin.Context) {
+		// A file's name holds a hash of what is in it, so it never changes.
+		c.Header("Cache-Control", "public, max-age=31536000, immutable")
+		c.Request.URL.Path = "/assets" + c.Param("file")
+		server.ServeHTTP(c.Writer, c.Request)
+	}
+}
+
+func (s *Site) pages(site *gorf.Router) {
+	index, err := fs.ReadFile(files(), "index.html")
 	if err != nil {
 		panic("admin: dist/index.html is missing; build the pages with `just admin`")
 	}
@@ -57,11 +74,5 @@ func (s *Site) pages(site *gorf.Router) {
 		}
 		page(c)
 	})
-	assets := http.FileServer(http.FS(files))
-	site.GET("/assets/*file", func(c *gin.Context) {
-		// A file's name holds a hash of what is in it, so it never changes.
-		c.Header("Cache-Control", "public, max-age=31536000, immutable")
-		c.Request.URL.Path = "/assets" + c.Param("file")
-		assets.ServeHTTP(c.Writer, c.Request)
-	})
+	site.GET("/assets/*file", assets())
 }

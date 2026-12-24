@@ -5,6 +5,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gin-gonic/gin"
+
 	"github.com/go-gorf/gorf"
 )
 
@@ -110,5 +112,49 @@ func TestLoadEnvReportsEverythingThatIsWrong(t *testing.T) {
 	}
 	if err := gorf.LoadEnv(&odd); err == nil {
 		t.Error("a field of a type that cannot be read was accepted")
+	}
+}
+
+// The apps are settings, as INSTALLED_APPS are in Django; those given to
+// New beside them come after.
+func TestTheAppsAreInTheSettings(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	app := func(name string) gorf.App { return &gorf.BaseApp{Title: name} }
+	settings := gorf.Settings{Apps: []gorf.App{app("users"), app("todos")}}
+	p, err := gorf.New(settings, app("admin"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, a := range p.Apps() {
+		names = append(names, a.Name())
+	}
+	if got := strings.Join(names, " "); got != "users todos admin" {
+		t.Errorf("the apps are %q", got)
+	}
+	if len(settings.Apps) != 2 {
+		t.Errorf("the settings were changed: %d apps", len(settings.Apps))
+	}
+}
+
+// Where a project listens is GORF_ADDR, unless the settings say.
+func TestWhereAProjectListens(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	listens := func(settings gorf.Settings) string {
+		p, err := gorf.New(settings)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p.Settings().Addr
+	}
+	if got := listens(gorf.Settings{}); got != ":8080" {
+		t.Errorf("with nothing said: %q", got)
+	}
+	t.Setenv(gorf.EnvAddr, "localhost:9000")
+	if got := listens(gorf.Settings{}); got != "localhost:9000" {
+		t.Errorf("with GORF_ADDR: %q", got)
+	}
+	if got := listens(gorf.Settings{Addr: ":7000"}); got != ":7000" {
+		t.Errorf("with both: %q", got)
 	}
 }

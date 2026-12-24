@@ -10,6 +10,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/glebarez/sqlite"
+	"github.com/go-gorf/gorf"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
 )
@@ -22,14 +23,11 @@ func TestTheExampleProject(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	st, err := gormStores(db)
+	cfg, users, _, err := settings(db)
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, users, err := newProject(st, config{
-		Secret: []byte("the-example's-test-secret-32-bytes!"),
-		APIKey: "key-for-the-script",
-	})
+	p, err := gorf.New(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -86,30 +84,16 @@ func TestTheExampleProject(t *testing.T) {
 	if status, done := do("PATCH", "/api/todos/1", `{"done":true}`, "Authorization", member); status != http.StatusOK || done["overdue"] != false {
 		t.Fatalf("a todo that is done is not overdue: got %d %v", status, done)
 	}
-	if status, _ := do("POST", "/api/todos", `{"title":"From a script"}`, "X-API-Key", "key-for-the-script"); status != http.StatusCreated {
-		t.Fatalf("creating with the API key: got %d", status)
-	}
-	// The script is who it says it is, to the rest of the project.
-	if got := machine("script").ID(); got != "script" {
-		t.Errorf("a machine is known as %q", got)
-	}
-	if status, _ := do("POST", "/api/todos", `{"title":"x"}`, "X-API-Key", "a-guess"); status != http.StatusUnauthorized {
-		t.Fatalf("creating with a wrong API key: got %d", status)
-	}
-
-	// The admin is for staff: not for a member, and not for the script.
+	// The admin is for staff, not for a member.
 	if status, _ := do("GET", "/admin/api/todo", "", "Authorization", member); status != http.StatusForbidden {
 		t.Fatalf("the admin for a member: got %d", status)
-	}
-	if status, _ := do("GET", "/admin/api/todo", "", "X-API-Key", "key-for-the-script"); status != http.StatusForbidden {
-		t.Fatalf("the admin for the script: got %d", status)
 	}
 	// The admin greets a person by their email, not by their number.
 	if status, site := do("GET", "/admin/api", "", "Authorization", staff); status != http.StatusOK || site["user"] != "admin@example.com" {
 		t.Fatalf("the admin's site: %d %v", status, site["user"])
 	}
 	status, list := do("GET", "/admin/api/todo", "", "Authorization", staff)
-	if status != http.StatusOK || list["count"] != float64(2) {
+	if status != http.StatusOK || list["count"] != float64(1) {
 		t.Fatalf("the admin for staff: got %d %v", status, list)
 	}
 	status, people := do("GET", "/admin/api/user", "", "Authorization", staff)

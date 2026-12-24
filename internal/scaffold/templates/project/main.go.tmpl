@@ -1,8 +1,11 @@
 // Command {{.Name}} is a gorf project.
 //
-// It reads three settings from the environment, all optional: SECRET signs
-// the tokens of users who sign in, ADDR, such as "localhost:9000", says
-// where to listen, and ADMIN=off leaves the admin out.
+// gorf reads its settings from the environment, and all are optional:
+//
+//	GORF_ADDR           where to listen, such as localhost:9000
+//	GORF_SECRET         signs the tokens of users who sign in
+//	GORF_ADMIN          false leaves the admin out
+//	GORF_BROWSABLE_API  false leaves the browsable API out
 package main
 
 import (
@@ -11,7 +14,7 @@ import (
 	"os"
 
 	"github.com/glebarez/sqlite"
-	"github.com/go-gorf/gorf/auth"
+	"github.com/go-gorf/gorf"
 	"gorm.io/gorm"
 )
 
@@ -21,9 +24,12 @@ func main() {
 		log.Fatal(err)
 	}
 
-	// Without a SECRET one is made up for this run, which is fine while
-	// developing: set one before the project is used for real.
-	project, users, err := newProject(db, auth.SecretOr(os.Getenv("SECRET")), os.Getenv("ADDR"))
+	// What the project is made of is in settings.go.
+	cfg, users, err := settings(db)
+	if err != nil {
+		log.Fatal(err)
+	}
+	project, err := gorf.New(cfg)
 	if err != nil {
 		log.Fatal(err)
 	}

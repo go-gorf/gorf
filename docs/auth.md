@@ -41,12 +41,13 @@ Package `local` is an app that keeps users in the project's database, as
 Django does. This is what `gorf startproject` sets up.
 
 ```go
-tokens, err := auth.NewHMAC(secret) // at least 32 bytes, kept out of the repository
+tokens, err := auth.NewHMAC(auth.Secret()) // GORF_SECRET: at least 32 bytes, kept out of the repository
 users, err := local.New(db, tokens)
 
 project, err := gorf.New(gorf.Settings{
 	Authenticators: []gorf.Authenticator{tokens},
-}, users)
+	Apps:           []gorf.App{users},
+})
 ```
 
 `db` is a GORM database. To keep the users in DynamoDB, or in a store of
@@ -82,8 +83,8 @@ same; see [the gorf command](cli.md#gorf-createuser).
 - `users.Repo` can be registered with the [admin](admin.md), and
   `users.Login` is what the admin's sign-in page needs.
 
-`auth.SecretOr(os.Getenv("SECRET"))` returns the configured secret or, if
-there is none, one made up for this run, and says so in the log. That is
+`auth.Secret()` returns the secret in `GORF_SECRET` or, if there is none,
+one made up for this run, and says so in the log. That is
 for development: with a made-up secret every sign-in ends when the
 program stops.
 
@@ -123,7 +124,8 @@ login, err := cognito.NewApp(ctx, "eu-north-1", clientID)
 
 project, err := gorf.New(gorf.Settings{
 	Authenticators: []gorf.Authenticator{tokens},
-}, login)
+	Apps:           []gorf.App{login},
+})
 ```
 
 With a client id only the pool's id tokens for that client are accepted;
@@ -149,11 +151,44 @@ have an expiry. With a secret, `tokens.Sign(claims, validFor)` makes one.
 ### Your own authenticator
 
 Anything with an `Authenticate` method will do: a session cookie, a
-client certificate, a signature of your own. This one, from the example
-project, signs a script in by an API key:
+client certificate, a signature of your own. This one signs a script in by an
+API key:
 
-```go title="examples/todo/apikey.go"
---8<-- "examples/todo/apikey.go:10:"
+```go
+// apiKeys signs a request in by the key in its X-API-Key header.
+type apiKeys map[string]gorf.User
+
+// machine is the user behind an API key: a script or another service.
+type machine string
+
+func (m machine) ID() string { return string(m) }
+
+// Authenticate implements gorf.Authenticator. The three answers are the
+// whole contract:
+//
+//   - nil, nil: the request carries nothing for this authenticator, so
+//     the next one is tried;
+//   - nil and an error: it carries a key and the key is wrong, so the
+//     request is refused;
+//   - a user: the request is theirs.
+func (keys apiKeys) Authenticate(c *gin.Context) (gorf.User, error) {
+	sent := c.GetHeader("X-API-Key")
+	if sent == "" {
+		return nil, nil
+	}
+	var found gorf.User
+	for key, user := range keys {
+		// Compared in constant time, and against every key, so that how
+		// long an answer takes says nothing about the keys.
+		if subtle.ConstantTimeCompare([]byte(sent), []byte(key)) == 1 {
+			found = user
+		}
+	}
+	if found == nil {
+		return nil, gorf.Unauthorized("unknown API key")
+	}
+	return found, nil
+}
 ```
 
 ```go

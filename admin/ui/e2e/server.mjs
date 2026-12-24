@@ -33,7 +33,7 @@ writeFileSync(path.join(run, "login.json"), JSON.stringify({ email, password }),
 
 const server = spawn(program, [], {
   cwd: run,
-  env: { ...process.env, TODO_ADDR: process.env.E2E_ADDR ?? "127.0.0.1:8794", GIN_MODE: "release" },
+  env: { ...process.env, GORF_ADDR: process.env.E2E_ADDR ?? "127.0.0.1:8794", GIN_MODE: "release" },
   stdio: "inherit",
 });
 for (const signal of ["SIGINT", "SIGTERM"]) {

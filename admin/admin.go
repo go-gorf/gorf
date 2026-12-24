@@ -4,7 +4,7 @@
 //
 //	site := admin.New(admin.Options{Login: users.Login})
 //	admin.Register(site, todoRepo)
-//	project, err := gorf.New(settings, todos.New(db), site)
+//	settings.Apps = []gorf.App{todos.New(db), site}
 //
 // The pages are at /admin. They are a React app, built into dist and kept
 // inside the program, which talks to a JSON API at /admin/api that only
@@ -15,8 +15,10 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"os"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode"
 
@@ -42,12 +44,39 @@ type Options struct {
 	// sign-in page asks for an access token instead, for projects whose
 	// tokens come from somewhere else.
 	Login Login
-	// Disabled leaves the whole site out: no pages and no API, so every
-	// address under Path is answered 404. It is for switching the admin
-	// off where a project runs live, from a setting:
+	// Disabled leaves the admin out: no pages and no API, so every
+	// address under Path is answered 404. Where a project runs, the
+	// environment variable GORF_ADMIN=false does the same with no change
+	// to the code; see EnvAdmin.
 	//
-	//	admin.Options{Disabled: os.Getenv("ADMIN") == "off"}
+	// The browsable API is not the admin's pages and has a switch of its
+	// own, Browse.Disabled.
 	Disabled bool
+	// Browse is about the browsable API, which the admin comes with.
+	Browse BrowseOptions
+}
+
+// The environment variables that switch the admin and the browsable API
+// off where a project runs. They are gorf's own, the same in every
+// project, and are read by New. Each is a boolean as strconv.ParseBool
+// reads one (true, false, 1, 0); unset is true. Anything else stops the
+// project when it starts.
+const (
+	EnvAdmin        = "GORF_ADMIN"
+	EnvBrowsableAPI = "GORF_BROWSABLE_API"
+)
+
+// enabled reads one of the switches from the environment.
+func enabled(name string) (bool, error) {
+	value, set := os.LookupEnv(name)
+	if !set || value == "" {
+		return true, nil
+	}
+	on, err := strconv.ParseBool(value)
+	if err != nil {
+		return false, fmt.Errorf("admin: %s is %q: use true or false", name, value)
+	}
+	return on, nil
 }
 
 // Site is the admin app. Make one with New and add models with Register.
@@ -56,6 +85,10 @@ type Site struct {
 	project  *gorf.Project
 	models   []model
 	attempts *attempts
+	browse   browsable
+	// misconfigured is what was wrong with the environment, for Setup
+	// to stop the project with.
+	misconfigured error
 }
 
 // model is one registered model: how it is described to the pages and how
@@ -110,10 +143,25 @@ func New(options Options) *Site {
 		options.Path = "/admin"
 	}
 	options.Path = "/" + strings.Trim(options.Path, "/")
+	if options.Browse.Path == "" {
+		options.Browse.Path = "/browse"
+	}
+	options.Browse.Path = "/" + strings.Trim(options.Browse.Path, "/")
 	if options.Permissions == nil {
 		options.Permissions = []gorf.Permission{IsStaff}
 	}
-	return &Site{options: options, attempts: newAttempts()}
+	s := &Site{options: options, attempts: newAttempts()}
+	// What the environment switches off stays off, whatever the options say.
+	for name, off := range map[string]*bool{EnvAdmin: &s.options.Disabled, EnvBrowsableAPI: &s.options.Browse.Disabled} {
+		on, err := enabled(name)
+		if err != nil {
+			s.misconfigured = err
+		}
+		if !on {
+			*off = true
+		}
+	}
+	return s
 }
 
 // Staff is a user who may say whether they are allowed into the admin.
@@ -414,7 +462,7 @@ func (s *Site) Name() string { return "admin" }
 // Setup implements gorf.App.
 func (s *Site) Setup(p *gorf.Project) error {
 	s.project = p
-	return nil
+	return s.misconfigured
 }
 
 // Routes implements gorf.App. The pages hold no data and are open, as is
@@ -422,6 +470,9 @@ func (s *Site) Setup(p *gorf.Project) error {
 // the API, which the permissions guard. None of it is in the project's
 // OpenAPI document.
 func (s *Site) Routes(r *gorf.Router) {
+	if !s.options.Browse.Disabled {
+		s.browseRoutes(r.Undocumented().Group(s.options.Browse.Path))
+	}
 	if s.options.Disabled {
 		return
 	}

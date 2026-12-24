@@ -45,8 +45,8 @@ guide follows. `just docs-serve` shows the site while you write.
 
 The admin's front end is a React app in `admin/ui` (TypeScript, Vite),
 and the browsable API's page is in the same project, under `src/browse`,
-with the same styles. `just admin` builds them into `admin/dist` and
-`browse/dist`, which Go embeds and which are committed, because installing a Go module runs no build. Commit the
+with the same styles. `just admin` builds both into `admin/dist`, which
+Go embeds and which is committed, because installing a Go module runs no build. Commit the
 source and the build together; CI builds the pages again and fails if
 they differ. `just admin-dev` serves them with hot reload against
 `just example`.
@@ -57,8 +57,7 @@ gives the example a superuser and a database of its own, and clicks
 through the admin in Chromium; CI does the same on every push. A change to
 what a page does gets a test there. A test finds things as a person would,
 by a label or a button's name, and makes its own data, since the tests
-share one database. The browsable API's page, `browse/page.html`, is
-tested there too.
+share one database. The browsable API's page is tested there too.
 
 ## The gorf command
 

@@ -36,17 +36,17 @@ change a password with `gorf changepassword <email>`.
 
 {{if .Dynamo -}}
 Add an app with `gorf startapp <name> --store dynamodb`, give it a table
-in `project.go`, list it in `newProject` there and register its models
-with the admin.
+in `settings.go`, list it in `Apps` there and register its models with
+the admin.
 {{- else -}}
-Add an app with `gorf startapp <name>`, then list it in `newProject` in
-`project.go` and register its models with the admin there.
+Add an app with `gorf startapp <name>`, then list it in `Apps` in
+`settings.go` and register its models with the admin there.
 {{- end}}
 
 Groups and permissions are managed in the admin. `ADMIN=off` leaves the
 admin out, for where it should not be reachable.
 
-Before the project is used for real, set `SECRET` to a long random value
+Before the project is used for real, set `GORF_SECRET` to a long random value
 that is kept out of the repository; it signs the users' tokens.
 
 ```bash

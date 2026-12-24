@@ -2,11 +2,12 @@
 // passwords, in the manner of Django's built-in users. It is a gorf app:
 // it serves a login, hands out tokens, and says who a token belongs to.
 //
-//	tokens, _ := auth.NewHMAC(secret)
+//	tokens, _ := auth.NewHMAC(auth.Secret())
 //	users, _ := local.New(db, tokens)
 //	project, _ := gorf.New(gorf.Settings{
 //		Authenticators: []gorf.Authenticator{tokens},
-//	}, users)
+//		Apps:           []gorf.App{users},
+//	})
 package local
 
 import (

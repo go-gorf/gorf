@@ -115,8 +115,7 @@ whether it is read, changed or deleted:
 
 Fields are named by their JSON names. A request it returns no filters for
 sees everything, which is how staff are let through; an error it returns
-is the answer. The [example](tutorial.md#4-a-second-app-with-permissions)
-uses it with model permissions.
+is the answer.
 
 ## Fewer actions
 

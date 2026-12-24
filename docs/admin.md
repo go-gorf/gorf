@@ -20,7 +20,7 @@ admin.Register(site, orderRepo, admin.ModelOptions{
 	ListFields: []string{"id", "customer", "total", "created_at"},
 })
 
-project, err := gorf.New(settings, users, catalogue, orders, site)
+settings.Apps = []gorf.App{users, catalogue, orders, site}
 ```
 
 The pages are at `/admin`, and each has an address of its own, as in
@@ -190,19 +190,18 @@ typed.
 
 Where a project runs live, the admin may be something to leave out: on
 the machines that face the internet, say, while one behind a VPN keeps it.
-`Disabled` does that from a setting:
+The environment does that, with no change to the code:
 
-```go
-admin.New(admin.Options{
-	Login:    users.Login,
-	Disabled: os.Getenv("ADMIN") == "off",
-})
+```bash
+GORF_ADMIN=false ./shop
 ```
 
 A disabled admin has no pages, no API and no login: every address under
 its path is a 404, as if it had never been added. The rest of the project
-is untouched, and nothing else in the code has to change. A project from
-`gorf startproject` reads `ADMIN=off` this way already.
+is untouched. The name is gorf's own, the same in every project, and the
+value is a boolean; `admin.Options{Disabled: true}` does the same from
+the code. The browsable API has a switch of its own,
+[`GORF_BROWSABLE_API`](browse.md#the-admin-the-browsable-api-or-both).
 
 The page itself holds no data; everything it shows comes from its API at
 `/admin/api`, which the permissions guard and which is left out of the
@@ -216,7 +215,8 @@ project's OpenAPI document.
 | `Path` | Where the site is served; `/admin` unless set |
 | `Login` | Signs in with a username and password; without it the page asks for a token |
 | `Permissions` | Who may use it; staff unless set |
-| `Disabled` | Leaves the whole site out |
+| `Disabled` | Leaves the admin out; the browsable API has [its own switch](browse.md#the-admin-the-browsable-api-or-both) |
+| `Browse` | The [browsable API](browse.md) the admin comes with: its `Path` and `Disabled` |
 
 | `admin.ModelOptions` | |
 | --- | --- |
@@ -232,7 +232,7 @@ project's OpenAPI document.
 ## Working on the pages
 
 The source is in `admin/ui` (React, TypeScript, Vite), where the
-browsable API's page is too. `just admin` builds them into `admin/dist`
-and `browse/dist`, which are committed; CI builds it again and fails if
+browsable API's page is too, under `src/browse`. `just admin` builds both
+into `admin/dist`, which is committed; CI builds it again and fails if
 the two differ. `just admin-dev` serves the pages with hot reload against
 a project running on `localhost:8080`.

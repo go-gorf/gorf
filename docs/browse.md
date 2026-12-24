@@ -1,22 +1,23 @@
 # The browsable API
 
-Package `browse` makes a project's API browsable, as Django REST
-framework's is. Open a route in a browser and you get a page that shows
-what the route answers and lets you try its other methods.
+The [admin](admin.md) comes with a browsable API, as Django REST
+framework has. Open a route of your API in a browser and you get a page
+that shows what the route answers and lets you try its other methods.
 
 ![A todo's page in the browsable API](img/browse-light.png#only-light)
 ![A todo's page in the browsable API](img/browse-dark.png#only-dark)
 
 ```go
-api := browse.New(browse.Options{LoginPath: "/auth/login"})
+site := admin.New(admin.Options{Login: users.Login})
 
-project, err := gorf.New(settings, users, todosApp, api)
+settings.Apps = []gorf.App{users, todosApp, site}
 ```
 
-That is all there is to set up. The page is compiled into your program:
-there is nothing to build, and no static files to deploy. It is a React
-app, written in the admin's project and with its looks, down to the
-switch for light and dark at the top.
+That is all there is to set up: a project with the admin has it. The page
+is compiled into your program with the admin's, so there is nothing to
+build and no static files to deploy. It is part of the same React app,
+with the same looks, down to the switch for light, dark and auto at the
+top.
 
 ## What a client sees
 
@@ -50,9 +51,9 @@ The page asks nothing of the server that you could not ask yourself, so
 permissions are what they always are: a route anyone may read is shown at
 once, and one that wants a user answers 401 until you sign in.
 
-"Sign in" takes a username and a password and sends them to `LoginPath`,
-a route of your project that answers `{"token": ...}`; the users app's
-`/auth/login` is one. Without a `LoginPath`, and for tokens that come from
+"Sign in" takes a username and a password and checks them with the
+admin's [`Login`](admin.md#signing-in), which anyone with an account can
+use here, staff or not. Without a `Login`, and for tokens that come from
 somewhere else (OpenID Connect, Cognito), it takes a token.
 
 ### One sign-in for every page
@@ -77,20 +78,33 @@ gorf.Settings{DisableSessionCookie: true}
 Each page then keeps its own token, for its own tab, and a plain link is
 nobody's.
 
-## Switching it off
+## The admin, the browsable API, or both
 
-```go
-browse.New(browse.Options{Disabled: os.Getenv("BROWSE") == "off"})
-```
+Both are there unless you say otherwise, and each has a switch of its
+own, so a project can have either without the other. The switches are
+environment variables whose names are gorf's own, the same in every
+project, so no project has to read them:
 
-leaves the pages out: every request gets JSON, and `/browse` is a 404.
-Nothing about the API changes either way; the pages only show what the
-API already gives to whoever is asking.
+| | |
+| --- | --- |
+| Both | nothing to set |
+| The admin only | `GORF_BROWSABLE_API=false` |
+| The browsable API only | `GORF_ADMIN=false` |
+| Neither | both |
+
+The values are booleans: `true`, `false`, `1` or `0`. Anything else stops
+the project when it starts. A project that never wants one of them says
+so in its code instead, with `admin.Options{Disabled: true}` or
+`admin.Options{Browse: admin.BrowseOptions{Disabled: true}}`; what the
+code switches off the environment cannot switch on.
+
+With the browsable API off every request gets JSON, and `/browse` is a
+404. Nothing about the API changes either way; the pages only show what
+the API already gives to whoever is asking.
 
 ## Options
 
-| `browse.Options` | |
+| `admin.BrowseOptions` | |
 | --- | --- |
 | `Path` | Where the API root is served; `/browse` unless set |
-| `LoginPath` | A route that signs in with a username and password; without it the page takes a token |
-| `Disabled` | Leaves the pages out |
+| `Disabled` | Leaves the browsable API out |

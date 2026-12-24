@@ -1,8 +1,11 @@
 // Command {{.Name}} is a gorf project that keeps its data in DynamoDB.
 //
-// It reads its settings from the environment, all optional: SECRET signs
-// the tokens of users who sign in, ADDR, such as "localhost:9000", says
-// where to listen, and ADMIN=off leaves the admin out.
+// gorf reads its settings from the environment, and all are optional:
+//
+//	GORF_ADDR           where to listen, such as localhost:9000
+//	GORF_SECRET         signs the tokens of users who sign in
+//	GORF_ADMIN          false leaves the admin out
+//	GORF_BROWSABLE_API  false leaves the browsable API out
 //
 // Which DynamoDB it talks to is the environment's too. With
 // DYNAMODB_ENDPOINT, such as http://localhost:8000, it is DynamoDB Local,
@@ -20,7 +23,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
-	"github.com/go-gorf/gorf/auth"
+	"github.com/go-gorf/gorf"
 	"github.com/go-gorf/gorf/dynamo"
 )
 
@@ -31,9 +34,12 @@ func main() {
 		log.Fatal(err)
 	}
 
-	// Without a SECRET one is made up for this run, which is fine while
-	// developing: set one before the project is used for real.
-	project, users, err := newProject(client, auth.SecretOr(os.Getenv("SECRET")), os.Getenv("ADDR"))
+	// What the project is made of is in settings.go.
+	cfg, users, err := settings(client)
+	if err != nil {
+		log.Fatal(err)
+	}
+	project, err := gorf.New(cfg)
 	if err != nil {
 		log.Fatal(err)
 	}

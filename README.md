@@ -72,8 +72,7 @@ have, `go get github.com/go-gorf/gorf`.
 | `gorf/auth/local` | Users, groups and permissions kept in the project's own store, with a login |
 | `gorf/auth/oidc` | Sign-in with any OpenID Connect provider |
 | `gorf/auth/cognito` | A login app and JWT settings for Amazon Cognito |
-| `gorf/admin` | An admin site: pages to manage every model you register |
-| `gorf/browse` | A browsable API: open a route in a browser, see its reply and try it |
+| `gorf/admin` | An admin site: pages to manage every model you register, and a browsable API |
 | `gorf/cmd/gorf` | The command that writes new projects and apps |
 
 ## How it fits together
@@ -99,9 +98,11 @@ As in Django REST framework, a route opened in a browser is a page: what
 it answers, its filters, and a form for each of its other methods.
 Clients still get JSON.
 
+It comes with the admin:
+
 ```go
-api := browse.New(browse.Options{LoginPath: "/auth/login"})
-project, err := gorf.New(settings, users, todosApp, api)
+site := admin.New(admin.Options{Login: users.Login})
+settings.Apps = []gorf.App{users, todosApp, site}
 ```
 
 <picture>
@@ -109,10 +110,10 @@ project, err := gorf.New(settings, users, todosApp, api)
   <img src="docs/img/browse-light.png" alt="A todo's page in the browsable API">
 </picture>
 
-It is a React app compiled into your program, shows only what the
-signed-in user may see, and is switched off with
-`browse.Options{Disabled: true}`. Whoever is signed in to the admin is
-signed in here too.
+It is compiled into your program with the admin's pages and shows only
+what the signed-in user may see. Whoever is signed in to the admin is
+signed in here too. The admin and the browsable API each have a switch,
+so a project can have either one or both.
 
 ## The admin
 
@@ -123,7 +124,7 @@ nothing else to deploy.
 ```go
 site := admin.New(admin.Options{Login: users.Login})
 admin.Register(site, todoRepo)
-project, err := gorf.New(settings, users, todosApp, site)
+settings.Apps = []gorf.App{users, todosApp, site}
 ```
 
 Staff sign in:
@@ -158,7 +159,7 @@ side by side:
 | `auth/local` | Users in your own database with hashed passwords, as in Django |
 | `auth/oidc` | Google, Auth0, Keycloak, Okta, Entra: any OpenID Connect provider |
 | `auth/cognito` | Amazon Cognito, with a login route |
-| Your own | Any type with an `Authenticate` method; [an API key in 40 lines](examples/todo/apikey.go) |
+| Your own | Any type with an `Authenticate` method; [an API key in 40 lines](https://go-gorf.github.io/gorf/auth/#your-own-authenticator) |
 
 **Permissions** are Django's: every model has `view_`, `add_`, `change_`
 and `delete_` permissions, groups collect them into roles, and a superuser
@@ -208,7 +209,7 @@ want the same way of working in Go. The names are kept wherever they fit:
 | --- | --- |
 | `startproject`, `startapp`, `runserver` | `gorf startproject`, `gorf startapp`, `gorf runserver` |
 | `createsuperuser`, `changepassword` | `gorf createsuperuser`, `gorf changepassword` |
-| `INSTALLED_APPS` | The apps given to `gorf.New` |
+| `settings.py`, `INSTALLED_APPS` | `gorf.Settings` in `settings.go`, with its `Apps` |
 | `ModelViewSet` | `gorf.ViewSet[T]` |
 | A serializer's `fields`, `read_only_fields`, `validate()` | `gorf.Serializer[T]`, where struct tags are not enough |
 | `permission_classes` | `ViewSet.Permissions` |
@@ -225,11 +226,10 @@ different.
 The guide is at https://go-gorf.github.io/gorf/ and the API reference at
 [pkg.go.dev](https://pkg.go.dev/github.com/go-gorf/gorf).
 
-A project that uses most of gorf is in [examples/todo](examples/todo), and
+A small project to read is in [examples/todo](examples/todo), and
 the [tutorial](https://go-gorf.github.io/gorf/tutorial/) walks through it:
-two apps, a serializer, groups and permissions on the API, each user's own
-lists, an admin, a browsable API, seed data, and SQLite or DynamoDB behind
-the same code.
+a model and its REST resource, a serializer, users who sign in, an admin,
+a browsable API and seed data, kept in a SQLite file.
 
 ```bash
 go run ./examples/todo

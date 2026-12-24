@@ -1,8 +1,6 @@
 package main
 
 import (
-	"os"
-
 	"github.com/go-gorf/gorf"
 	"github.com/go-gorf/gorf/admin"
 	"github.com/go-gorf/gorf/auth"
@@ -22,54 +20,56 @@ const (
 
 var tables = []string{usersTable, groupsTable, {{.Package}}Table}
 
-// newProject puts the project together: who can sign in, its apps, and
-// the admin that manages their data. A new app is added to the list at
-// the end, and its models to the admin.
-func newProject(client dynamo.Client, secret []byte, addr string) (*gorf.Project, *local.App, error) {
+// settings are the project's, as settings.py is a Django project's: what
+// it is called, who can sign in, and its installed apps. A new app is
+// added to Apps at the end, and its models to the admin. It also returns
+// the users app, which main has more to do with.
+func settings(client dynamo.Client) (gorf.Settings, *local.App, error) {
 	// Users are kept in the project's own tables and sign in with an
 	// email and a password. To sign in with Google, Auth0, Keycloak or
 	// Cognito instead, see https://go-gorf.github.io/gorf/auth/.
-	tokens, err := auth.NewHMAC(secret)
+	// The secret that signs the users' tokens is GORF_SECRET. Without
+	// one a secret is made up for this run, which is fine while
+	// developing: set one before the project is used for real.
+	tokens, err := auth.NewHMAC(auth.Secret())
 	if err != nil {
-		return nil, nil, err
+		return gorf.Settings{}, nil, err
 	}
 	userRepo, err := dynamo.NewRepository[local.User](client, usersTable)
 	if err != nil {
-		return nil, nil, err
+		return gorf.Settings{}, nil, err
 	}
 	groupRepo, err := dynamo.NewRepository[local.Group](client, groupsTable)
 	if err != nil {
-		return nil, nil, err
+		return gorf.Settings{}, nil, err
 	}
 	users, err := local.NewWith(local.Stores{Users: userRepo, Groups: groupRepo}, tokens)
 	if err != nil {
-		return nil, nil, err
+		return gorf.Settings{}, nil, err
 	}
 
 	{{.Package}}App, err := {{.Package}}.New(client, {{.Package}}Table)
 	if err != nil {
-		return nil, nil, err
+		return gorf.Settings{}, nil, err
 	}
 
 	// The admin, at /admin, is for staff, who see the models their
-	// permissions allow. ADMIN=off leaves it out altogether.
-	site := admin.New(admin.Options{
-		Title:    "{{.Name}} admin",
-		Login:    users.Login,
-		Disabled: os.Getenv("ADMIN") == "off",
-	})
+	// permissions allow, and it makes the API browsable: open a route
+	// in a browser. GORF_ADMIN=false and GORF_BROWSABLE_API=false leave
+	// either out.
+	site := admin.New(admin.Options{Title: "{{.Name}} admin", Login: users.Login})
 	admin.Register(site, {{.Package}}App.Repo)
 	users.Admin(site) // the users and their groups
 
-	project, err := gorf.New(gorf.Settings{
+	return gorf.Settings{
 		Title:          "{{.Name}}",
 		Version:        "0.1.0",
-		Addr:           addr, // ":8080" when empty
 		Authenticators: []gorf.Authenticator{tokens},
-	},
-		users,
-		{{.Package}}App,
-		site,
-	)
-	return project, users, err
+		// The installed apps, in the order they are set up.
+		Apps: []gorf.App{
+			users,
+			{{.Package}}App,
+			site,
+		},
+	}, users, nil
 }

@@ -11,7 +11,7 @@ filtering, search, ordering and an OpenAPI document.
 ```
 
 ```go title="Its resource"
---8<-- "examples/todo/todos/app.go:35:53"
+--8<-- "examples/todo/todos/app.go:33:46"
 ```
 
 ## What you get
@@ -30,6 +30,7 @@ filtering, search, ordering and an OpenAPI document.
 - **OpenAPI.** `/openapi.json` describes the API and `/docs` lets you try it.
 - **A browsable API.** Open a route in a browser and it is a [page](browse.md)
   with its reply and a form for each method, as in Django REST framework.
+  It comes with the admin.
 - **A store of your choice.** A SQL database through GORM, or DynamoDB;
   anything else fits behind a five-method interface. See [choosing a store](stores.md).
 

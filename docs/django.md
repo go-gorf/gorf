@@ -23,8 +23,10 @@ The names are Django's on purpose. There are also `gorf createuser`,
 
 | Django | gorf |
 | --- | --- |
-| A project | `gorf.New(settings, apps...)` in `project.go` |
-| `INSTALLED_APPS` | The apps given to `gorf.New` |
+| `settings.py` | `gorf.Settings`, in `settings.go` |
+| A project | `gorf.New(settings)` |
+| `INSTALLED_APPS` | `Apps` in the settings |
+| `SECRET_KEY` | `GORF_SECRET` in the environment, read by `auth.Secret()` |
 | An app | A package with a type that has `Name`, `Setup` and `Routes` |
 | `urls.py` | The app's `Routes` method |
 | `settings.py` | `gorf.Settings`, and [settings of your own](apps.md#your-own-settings) read with `gorf.LoadEnv` |
@@ -42,7 +44,7 @@ The names are Django's on purpose. There are also `gorf createuser`,
 | `SerializerMethodField`, `validate()` | The serializer's `Computed` and `Validate` |
 | `get_queryset()` | [`Scope`](viewsets.md#scope) on a ViewSet |
 | `ModelViewSet` | `gorf.ViewSet[T]` |
-| The browsable API | The [`browse`](browse.md) app |
+| The browsable API | [Comes with the admin](browse.md) |
 | A router's `register` | `viewset.Register(r, "/todos")` |
 | `pagination_class`, `search_fields`, `ordering_fields`, `filterset_fields` | `PageSize`, `SearchFields`, `OrderFields`, `FilterFields` on the ViewSet |
 | `ValidationError`, `NotFound`, `PermissionDenied` | `gorf.Invalid`, `gorf.ErrNotFound`, `gorf.Forbidden` |

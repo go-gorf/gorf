@@ -87,12 +87,12 @@ func Project(dir, name, module string, store Store) (string, error) {
 	v := values{Name: name, Module: module, Package: "notes", Model: "Note", Route: "notes", GoVersion: goVersion(), Dynamo: store == DynamoDB}
 	from := store.templatesOf("project")
 	files := map[string]string{
-		"main.go":         from + "/main.go.tmpl",
-		"project.go":      from + "/project.go.tmpl",
-		"project_test.go": from + "/project_test.go.tmpl",
-		"go.mod":          "project/go.mod.tmpl",
-		".gitignore":      "project/gitignore.tmpl",
-		"README.md":       "project/README.md.tmpl",
+		"main.go":          from + "/main.go.tmpl",
+		"settings.go":      from + "/settings.go.tmpl",
+		"settings_test.go": from + "/settings_test.go.tmpl",
+		"go.mod":           "project/go.mod.tmpl",
+		".gitignore":       "project/gitignore.tmpl",
+		"README.md":        "project/README.md.tmpl",
 	}
 	for file, tmpl := range files {
 		if err := write(filepath.Join(root, file), tmpl, v); err != nil {

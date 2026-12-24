@@ -11,9 +11,30 @@ Notable changes to gorf. The format follows
   link to the API knows them too. The pages keep the token in a cookie,
   `gorf_token`, which is believed only on requests from the project's own
   pages. `gorf.Settings.DisableSessionCookie` switches it off.
-- Changed: the browsable API's page is a React app, built in the admin's
-  project and with its looks, and has the admin's switch for light and
-  dark. It is still compiled into the program.
+- Changed: the browsable API comes with the admin. Package `browse` is
+  gone: a project with the admin has the browsable API, which signs in
+  with the admin's `Login`. Each has a switch of its own,
+  `GORF_ADMIN` and `GORF_BROWSABLE_API` in the environment or
+  `admin.Options.Disabled` and `admin.Options.Browse.Disabled` in the
+  code, so a project can have either one or both.
+- Changed: the browsable API's page is a React app, part of the admin's
+  and with its looks, and has the admin's switch for light and dark. It
+  is still compiled into the program.
+- Changed: a project's apps are in its settings, `gorf.Settings.Apps`,
+  as `INSTALLED_APPS` are in Django, and a project keeps its settings in
+  `settings.go`: `gorf startproject` writes that in place of
+  `project.go`. Apps given to `gorf.New` beside the settings come after
+  them.
+- Changed: the settings that differ from one machine to the next have
+  names that are gorf's own, and gorf reads them itself: `GORF_ADDR`,
+  `GORF_SECRET` (through `auth.Secret()`, which replaces
+  `auth.SecretOr`), and the booleans `GORF_ADMIN` and
+  `GORF_BROWSABLE_API`. A new project no longer reads `ADDR`, `SECRET`
+  or `ADMIN=off`.
+- Changed: the example is a to-do API and no more: one app, kept in
+  SQLite, with users, the admin and the browsable API. Its lists app,
+  its DynamoDB and outside sign-in switches, its API key and its own
+  environment variables are gone.
 - The admin and the browsable API have a footer.
 
 ## 0.4.0

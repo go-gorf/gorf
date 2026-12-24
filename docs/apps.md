@@ -2,16 +2,18 @@
 
 ## A project
 
-A project is built once, from settings and apps, and is then an
-`http.Handler`.
+A project is built once, from its settings, and is then an
+`http.Handler`. The settings are to a gorf project what `settings.py` is
+to a Django project, and by convention they are in `settings.go`: what
+the project is called, who signs its requests in, and its installed apps.
 
 ```go
 project, err := gorf.New(gorf.Settings{
 	Title:          "Shop API",
 	Version:        "1.0.0",
-	Addr:           ":8080",
 	Authenticators: []gorf.Authenticator{tokens},
-}, catalogue.New(db), orders.New(db))
+	Apps:           []gorf.App{users, catalogue.New(db), orders.New(db), site},
+})
 if err != nil {
 	log.Fatal(err)
 }
@@ -21,7 +23,8 @@ log.Fatal(project.Run())
 | Setting | What it does |
 | --- | --- |
 | `Title`, `Version` | Name the API in its OpenAPI document |
-| `Addr` | Where `Run` listens; `:8080` unless set |
+| `Apps` | The installed apps, set up in this order |
+| `Addr` | Where `Run` listens; what `GORF_ADDR` says unless set, and `:8080` without either |
 | `Authenticators` | Find out who sent each request; see [authentication](auth.md) |
 | `Middleware` | Gin middleware for every request |
 | `DisableDocs` | Leaves out `/openapi.json` and `/docs` |
@@ -38,6 +41,22 @@ project.ServeHTTP(w, httptest.NewRequest("GET", "/api/todos", nil))
 ```
 
 Every project serves `GET /health`, which answers `{"status": "ok"}`.
+
+## What the environment decides
+
+gorf decides the names of the settings that differ from one machine to
+the next, so they are the same in every project and no project has to
+read them:
+
+| Variable | |
+| --- | --- |
+| `GORF_ADDR` | Where the project listens, such as `localhost:9000`; `:8080` without it |
+| `GORF_SECRET` | Signs the tokens of users who sign in, through [`auth.Secret()`](auth.md#local-users) |
+| `GORF_ADMIN` | `false` leaves the [admin](admin.md#switching-it-off) out |
+| `GORF_BROWSABLE_API` | `false` leaves the [browsable API](browse.md) out |
+
+The last two are booleans: `true`, `false`, `1` or `0`. Anything else
+stops the project when it starts, with the variable's name.
 
 ## Your own settings
 
@@ -59,7 +78,8 @@ if err := gorf.LoadEnv(&shop); err != nil {
 
 project, err := gorf.New(gorf.Settings{
 	Custom: []any{shop},
-}, catalogue.New(db))
+	Apps:   []gorf.App{catalogue.New(db)},
+})
 ```
 
 ```go
@@ -111,7 +131,8 @@ var Hello = &gorf.BaseApp{
 An app that has a `Middleware() []gin.HandlerFunc` method (`gorf.WithMiddleware`)
 brings middleware that runs on every request of the project, after the
 authenticators and the settings' own, wherever the app is in the list.
-The [browsable API](browse.md) is such an app.
+The admin is such an app: that is how it makes the API
+[browsable](browse.md).
 
 ## Routes
 
@@ -157,5 +178,5 @@ the app needs as arguments of its constructor, a database or a repository,
 and it can be registered in any project:
 
 ```go
-gorf.New(settings, billing.New(db), reviews.New(db))
+gorf.Settings{Apps: []gorf.App{billing.New(db), reviews.New(db)}}
 ```
