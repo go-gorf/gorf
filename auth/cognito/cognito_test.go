@@ -91,3 +91,19 @@ func TestAddresses(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestNewAppHasAClientForTheRegion(t *testing.T) {
+	// Keep the AWS SDK away from this machine's own configuration.
+	t.Setenv("AWS_CONFIG_FILE", "/nonexistent")
+	t.Setenv("AWS_SHARED_CREDENTIALS_FILE", "/nonexistent")
+	app, err := NewApp(t.Context(), "eu-north-1", "client-id")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if app.Client == nil || app.ClientID != "client-id" || app.Name() != "cognito" {
+		t.Errorf("got %+v", app)
+	}
+	if err := app.Setup(nil); err != nil {
+		t.Errorf("the app is not ready to use: %v", err)
+	}
+}

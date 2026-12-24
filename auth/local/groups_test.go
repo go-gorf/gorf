@@ -2,6 +2,8 @@ package local
 
 import (
 	"bytes"
+	"errors"
+	"io"
 	"net/http"
 	"path/filepath"
 	"slices"
@@ -354,6 +356,101 @@ func TestGroupCommands(t *testing.T) {
 	} {
 		if err := run(args...); err == nil {
 			t.Errorf("%s was accepted", name)
+		}
+	}
+}
+
+func TestGroupsNeedANameOfTheirOwn(t *testing.T) {
+	_, users := setup(t)
+	ctx := t.Context()
+	if _, err := users.CreateGroup(ctx, "  "); err == nil {
+		t.Error("a group with no name was accepted")
+	}
+	group, err := users.CreateGroup(ctx, " editors ")
+	if err != nil || group.Name != "editors" || len(group.Permissions) != 0 {
+		t.Fatalf("got %+v, %v", group, err)
+	}
+	if _, err := users.CreateGroup(ctx, "editors"); err == nil {
+		t.Error("a second group of the same name was accepted")
+	}
+}
+
+func TestSignInsLastAsLongAsTheAppSays(t *testing.T) {
+	_, users := setup(t)
+	if got := users.lifetime(); got != 12*time.Hour {
+		t.Errorf("unless set a sign-in lasts %s, want 12h", got)
+	}
+	users.TokenLifetime = time.Minute
+	if got := users.lifetime(); got != time.Minute {
+		t.Errorf("a sign-in lasts %s, want the minute it was set to", got)
+	}
+}
+
+func TestOnlyUsersWithAPasswordHereChangeIt(t *testing.T) {
+	p, users, provider := site(t, admin.Options{})
+	token := from(t, provider, jwt.MapClaims{"iss": "https://id.example", "sub": "abc"})
+	// Someone from outside has no password here to prove they know.
+	if status, reply := call(p, "POST", "/auth/password", `{"current":"","new":"battery staple"}`, token); status != http.StatusBadRequest {
+		t.Errorf("an outside user changing a password: got %d %v", status, reply)
+	}
+	if _, err := users.CreateUser(t.Context(), "tom@example.com", "correct horse", false); err != nil {
+		t.Fatal(err)
+	}
+	own := login(t, users, "tom@example.com")
+	for name, body := range map[string]string{"nothing": ``, "no new password": `{"current":"correct horse"}`, "not JSON": `{`} {
+		if status, _ := call(p, "POST", "/auth/password", body, own); status != http.StatusBadRequest {
+			t.Errorf("%s: got %d", name, status)
+		}
+	}
+}
+
+func TestTheFirstUserIsMadeOnce(t *testing.T) {
+	_, users := setup(t)
+	ctx := t.Context()
+	if _, err := users.EnsureAdmin(ctx, "not an email"); err == nil {
+		t.Error("a first user with no email address was made")
+	}
+	password, err := users.EnsureAdmin(ctx, "root@example.com")
+	if err != nil || len(password) < 16 {
+		t.Fatalf("a password of %d characters, %v", len(password), err)
+	}
+	root, err := users.byEmail(ctx, "root@example.com")
+	if err != nil || !root.Superuser || !root.IsStaff() {
+		t.Fatalf("the first user is %+v, %v", root, err)
+	}
+	if _, err := users.Login(ctx, "root@example.com", password); err != nil {
+		t.Errorf("the first user cannot sign in with the password shown: %v", err)
+	}
+	if again, err := users.EnsureAdmin(ctx, "other@example.com"); err != nil || again != "" {
+		t.Errorf("a second first user: %q, %v", again, err)
+	}
+}
+
+// failing reads nothing, as a closed terminal would.
+type failing struct{}
+
+func (failing) Read([]byte) (int, error) { return 0, errors.New("gone") }
+
+func TestAPasswordMustBeGiven(t *testing.T) {
+	_, users := setup(t)
+	ctx := t.Context()
+	var out bytes.Buffer
+	for name, in := range map[string]io.Reader{"nothing piped in": strings.NewReader(""), "input that fails": failing{}} {
+		if _, err := users.Manage(ctx, []string{"createuser", "a@example.com"}, in, &out); err == nil {
+			t.Errorf("%s: a user was made with no password", name)
+		}
+	}
+	// A last line with no line break is still a password; a Windows line
+	// ending is not part of it.
+	if _, err := users.Manage(ctx, []string{"createuser", "b@example.com"}, strings.NewReader("correct horse"), &out); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := users.Manage(ctx, []string{"createuser", "c@example.com"}, strings.NewReader("correct horse\r\n"), &out); err != nil {
+		t.Fatal(err)
+	}
+	for _, email := range []string{"b@example.com", "c@example.com"} {
+		if _, err := users.Login(ctx, email, "correct horse"); err != nil {
+			t.Errorf("%s cannot sign in: %v", email, err)
 		}
 	}
 }

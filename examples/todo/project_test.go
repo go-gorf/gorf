@@ -71,6 +71,10 @@ func TestTheExampleProject(t *testing.T) {
 	if status, _ := do("POST", "/api/todos", `{"title":"From a script"}`, "X-API-Key", "key-for-the-script"); status != http.StatusCreated {
 		t.Fatalf("creating with the API key: got %d", status)
 	}
+	// The script is who it says it is, to the rest of the project.
+	if got := machine("script").ID(); got != "script" {
+		t.Errorf("a machine is known as %q", got)
+	}
 	if status, _ := do("POST", "/api/todos", `{"title":"x"}`, "X-API-Key", "a-guess"); status != http.StatusUnauthorized {
 		t.Fatalf("creating with a wrong API key: got %d", status)
 	}

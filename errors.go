@@ -8,6 +8,8 @@ import (
 	"log"
 	"net/http"
 	"reflect"
+	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/go-playground/validator/v10"
@@ -77,6 +79,7 @@ func recovered(c *gin.Context, _ any) {
 func inputError(err error, fields []fieldInfo) *Error {
 	var invalid validator.ValidationErrors
 	var wrongType *json.UnmarshalTypeError
+	var wrongTime *time.ParseError
 	switch {
 	case errors.As(err, &invalid):
 		out := map[string]string{}
@@ -86,6 +89,9 @@ func inputError(err error, fields []fieldInfo) *Error {
 		return Invalid(out)
 	case errors.As(err, &wrongType) && wrongType.Field != "":
 		return Invalid(map[string]string{wrongType.Field: "must be " + kindName(wrongType.Type)})
+	case errors.As(err, &wrongTime), strings.HasPrefix(err.Error(), "Time.UnmarshalJSON"):
+		// The decoder does not say which field it was.
+		return BadRequest("a time in the body is not written as 2006-01-02T15:04:05Z")
 	case errors.Is(err, io.EOF):
 		return BadRequest("the request has no body")
 	default:

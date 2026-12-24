@@ -6,6 +6,8 @@ Notable changes to gorf. The format follows
 
 ## Unreleased
 
+## 0.2.0
+
 - Groups and permissions in Django's manner. Users hold permissions named
   `view_todo`, `add_todo`, `change_todo` and `delete_todo`, their own and
   those of their groups; `gorf.ModelPermissions`, `gorf.HasPerm` and
@@ -26,6 +28,9 @@ Notable changes to gorf. The format follows
   who are not superusers now need permissions to see anything in the
   admin.
 - The admin is built with Vite 8 and TypeScript 7.
+- Fixed: a time written wrongly in a request's body is said to be that,
+  where the reply used to call the body invalid JSON.
+- More tests: they now run 92% of the code.
 
 ## 0.1.0
 

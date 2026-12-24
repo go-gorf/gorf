@@ -137,3 +137,54 @@ func TestNewProjectBuilds(t *testing.T) {
 	// The project's own test starts it: the API, the admin and the docs.
 	run("test", "./...")
 }
+
+func TestNamesThatCannotBeUsedAreRefused(t *testing.T) {
+	dir := t.TempDir()
+	for name, make := range map[string]func() (string, error){
+		"a project starting with a digit": func() (string, error) { return Project(dir, "1shop", "") },
+		"a project with a space":          func() (string, error) { return Project(dir, "my shop", "") },
+		"a module path with a space":      func() (string, error) { return Project(dir, "shop", "example.com/my shop") },
+		"an app in capitals":              func() (string, error) { return App(dir, "Orders", "") },
+		"an app named as a keyword":       func() (string, error) { return App(dir, "func", "") },
+		"a model in lower case":           func() (string, error) { return App(dir, "orders", "order") },
+	} {
+		if root, err := make(); err == nil {
+			t.Errorf("%s was accepted, as %s", name, root)
+		}
+	}
+	if entries, _ := os.ReadDir(dir); len(entries) != 0 {
+		t.Errorf("a refused name left %d things behind", len(entries))
+	}
+}
+
+func TestNothingIsWrittenOverWhatIsThere(t *testing.T) {
+	dir := t.TempDir()
+	for _, name := range []string{"shop", "orders"} {
+		if err := os.Mkdir(filepath.Join(dir, name), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := Project(dir, "shop", ""); err == nil {
+		t.Error("a project was written over a directory that was there")
+	}
+	if _, err := App(dir, "orders", ""); err == nil {
+		t.Error("an app was written over a directory that was there")
+	}
+}
+
+func TestADirectoryThatCannotBeWrittenSaysSo(t *testing.T) {
+	if os.Getuid() == 0 {
+		t.Skip("root may write anywhere")
+	}
+	dir := t.TempDir()
+	if err := os.Chmod(dir, 0o555); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(dir, 0o755) })
+	if _, err := Project(dir, "shop", ""); err == nil {
+		t.Error("a project in a read-only directory was reported as written")
+	}
+	if _, err := App(dir, "orders", ""); err == nil {
+		t.Error("an app in a read-only directory was reported as written")
+	}
+}

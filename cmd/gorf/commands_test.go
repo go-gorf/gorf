@@ -66,3 +66,72 @@ func TestUserCommandsAreOffered(t *testing.T) {
 		t.Errorf("got %v:\n%s", err, out)
 	}
 }
+
+// program writes a tiny Go program into a new directory: it prints its
+// arguments, and fails if the first is "fail".
+func program(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	files := map[string]string{
+		"go.mod": "module tiny\n\ngo 1.24\n",
+		"main.go": `package main
+
+import (
+	"fmt"
+	"os"
+	"strings"
+)
+
+func main() {
+	fmt.Println("ran with: " + strings.Join(os.Args[1:], " "))
+	if len(os.Args) > 1 && os.Args[1] == "fail" {
+		os.Exit(3)
+	}
+}
+`,
+	}
+	for name, content := range files {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return dir
+}
+
+func TestRunRunsTheProjectHere(t *testing.T) {
+	dir := program(t)
+	out, err := run(t, dir, "run", "--", "serve", "--fast")
+	if err != nil || !strings.Contains(out, "ran with: serve --fast") {
+		t.Fatalf("got %q, %v", out, err)
+	}
+	if _, err := run(t, dir, "run", "--", "fail"); err == nil {
+		t.Error("a project that failed was reported as fine")
+	}
+	if _, err := run(t, t.TempDir(), "run"); err == nil {
+		t.Error("running where there is no project was reported as fine")
+	}
+}
+
+func TestUserCommandsAreHandedToTheProject(t *testing.T) {
+	dir := program(t)
+	for command, args := range map[string][]string{
+		"createuser":      {"maria@example.com", "--staff", "--name", "Maria"},
+		"createsuperuser": {"tom@example.com"},
+		"changepassword":  {"maria@example.com"},
+		"creategroup":     {"editors", "view_note", "add_note"},
+		"addtogroup":      {"maria@example.com", "editors"},
+	} {
+		out, err := run(t, dir, append([]string{command}, args...)...)
+		want := "ran with: " + command + " " + strings.Join(args, " ")
+		if err != nil || !strings.Contains(out, want) {
+			t.Errorf("%s: got %q, %v; want %q", command, out, err, want)
+		}
+	}
+}
+
+func TestVersion(t *testing.T) {
+	out, err := run(t, t.TempDir(), "--version")
+	if err != nil || !strings.Contains(out, version()) || version() == "" {
+		t.Errorf("got %q, %v", out, err)
+	}
+}

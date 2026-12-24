@@ -125,3 +125,99 @@ func TestModelNeedsAKey(t *testing.T) {
 		t.Fatal("a model with no primary key was accepted")
 	}
 }
+
+func TestIDsThatCannotBeKeysAreNotFound(t *testing.T) {
+	ctx := context.Background()
+	repo := MustRepository[book](open(t, &book{}))
+	if err := repo.Create(ctx, &book{Title: "Go"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"abc", "-1", "1.5", "", "99"} {
+		if _, err := repo.Get(ctx, id); !errors.Is(err, gorf.ErrNotFound) {
+			t.Errorf("Get(%q): %v", id, err)
+		}
+		if err := repo.Update(ctx, id, &book{Title: "x"}); !errors.Is(err, gorf.ErrNotFound) {
+			t.Errorf("Update(%q): %v", id, err)
+		}
+		if err := repo.Delete(ctx, id); !errors.Is(err, gorf.ErrNotFound) {
+			t.Errorf("Delete(%q): %v", id, err)
+		}
+	}
+	if _, total, _ := repo.List(ctx, gorf.Query{}); total != 1 {
+		t.Errorf("%d books are left, want the one", total)
+	}
+}
+
+// signed has a key that may be negative.
+type signed struct {
+	ID   int `gorm:"primaryKey"`
+	Name string
+}
+
+func TestSignedKeys(t *testing.T) {
+	ctx := context.Background()
+	repo := MustRepository[signed](open(t, &signed{}))
+	if err := repo.Create(ctx, &signed{ID: -3, Name: "below zero"}); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := repo.Get(ctx, "-3"); err != nil || got.Name != "below zero" {
+		t.Errorf("got %+v, %v", got, err)
+	}
+	if _, err := repo.Get(ctx, "three"); !errors.Is(err, gorf.ErrNotFound) {
+		t.Errorf("a word as a key: %v", err)
+	}
+}
+
+func TestListRefusesFieldsTheModelLacks(t *testing.T) {
+	ctx := context.Background()
+	repo := MustRepository[book](open(t, &book{}))
+	for name, q := range map[string]gorf.Query{
+		"a filter": {Filters: []gorf.Filter{{Field: "Missing", Value: 1}}},
+		"a search": {Search: "go", SearchFields: []string{"Missing"}},
+		"an order": {Order: []gorf.Order{{Field: "Missing"}}},
+	} {
+		if _, _, err := repo.List(ctx, q); err == nil {
+			t.Errorf("%s on a field the model lacks was accepted", name)
+		}
+	}
+}
+
+func TestSearchTakesItsWordsLiterally(t *testing.T) {
+	ctx := context.Background()
+	repo := MustRepository[book](open(t, &book{}))
+	for _, title := range []string{"100% Go", "Go_lang", "Golang"} {
+		if err := repo.Create(ctx, &book{Title: title}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for search, want := range map[string]int64{"%": 1, "_": 1, "go": 3, "nothing": 0} {
+		_, total, err := repo.List(ctx, gorf.Query{Search: search, SearchFields: []string{"Title"}})
+		if err != nil || total != want {
+			t.Errorf("searching %q: %d found, %v; want %d", search, total, err, want)
+		}
+	}
+}
+
+func TestAStoreThatFailsSaysSo(t *testing.T) {
+	ctx := context.Background()
+	// The table was never made, so every statement fails.
+	repo := MustRepository[book](open(t))
+	if _, _, err := repo.List(ctx, gorf.Query{}); err == nil {
+		t.Error("List on a missing table returned no error")
+	}
+	if err := repo.Delete(ctx, "1"); err == nil || errors.Is(err, gorf.ErrNotFound) {
+		t.Errorf("Delete on a missing table: %v", err)
+	}
+	if _, err := repo.Get(ctx, "1"); err == nil || errors.Is(err, gorf.ErrNotFound) {
+		t.Errorf("Get on a missing table: %v", err)
+	}
+}
+
+func TestMustRepositoryPanicsOnAModelWithNoKey(t *testing.T) {
+	defer func() {
+		if recover() == nil {
+			t.Error("a model with no primary key was accepted")
+		}
+	}()
+	MustRepository[keyless](open(t))
+}
