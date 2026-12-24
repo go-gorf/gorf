@@ -133,3 +133,35 @@ func (f fieldInfo) parse(raw string) (any, error) {
 	}
 	return raw, nil
 }
+
+// Field describes one field of a model as clients see it.
+type Field struct {
+	// Name is the field's name in JSON.
+	Name string `json:"name"`
+	// Type is boolean, integer, number, string, datetime, array or object.
+	Type     string `json:"type"`
+	ReadOnly bool   `json:"read_only"`
+	Required bool   `json:"required"`
+	Nullable bool   `json:"nullable"`
+}
+
+// Describe lists the fields of a model, for code that builds something
+// from them, as the admin does its forms.
+func Describe[T any]() []Field {
+	var out []Field
+	for _, f := range fieldsOf(reflect.TypeOf((*T)(nil)).Elem()) {
+		schema := typeSchema(f.typ)
+		kind, _ := schema["type"].(string)
+		if schema["format"] == "date-time" {
+			kind = "datetime"
+		}
+		out = append(out, Field{
+			Name:     f.json,
+			Type:     kind,
+			ReadOnly: f.readOnly,
+			Required: f.required,
+			Nullable: f.typ.Kind() == reflect.Pointer,
+		})
+	}
+	return out
+}

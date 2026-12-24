@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f6f7f9; --panel: #fff; --text: #1c2430; --muted: #667085;
+    --line: #e1e5ea; --accent: #0f766e; --accent-text: #fff; --danger: #b42318;
+    font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #12161c; --panel: #1b212a; --text: #e6e9ee; --muted: #98a2b3;
+            --line: #2c3440; --accent: #2dd4bf; --accent-text: #06201d; --danger: #f97066; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); }
+  header { display: flex; align-items: center; gap: 16px; padding: 12px 24px;
+           background: var(--panel); border-bottom: 1px solid var(--line); }
+  header a.home { font-weight: 650; font-size: 17px; color: var(--text); text-decoration: none; }
+  header .spacer { flex: 1; }
+  .layout { display: grid; grid-template-columns: 220px 1fr; min-height: calc(100vh - 52px); }
+  nav { padding: 16px 12px; border-right: 1px solid var(--line); }
+  nav a { display: block; padding: 7px 12px; border-radius: 6px; color: var(--text); text-decoration: none; }
+  nav a:hover { background: var(--line); }
+  nav a.current { background: var(--accent); color: var(--accent-text); }
+  main { padding: 24px; min-width: 0; }
+  h1 { font-size: 22px; margin: 0 0 16px; }
+  .bar { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; flex-wrap: wrap; }
+  .bar .spacer { flex: 1; }
+  input, textarea, select { font: inherit; color: inherit; background: var(--panel);
+    border: 1px solid var(--line); border-radius: 6px; padding: 7px 10px; }
+  input:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  input[disabled] { color: var(--muted); background: transparent; }
+  textarea { width: 100%; min-height: 110px; resize: vertical; }
+  button, a.button { font: inherit; cursor: pointer; border-radius: 6px; padding: 7px 14px;
+    border: 1px solid var(--line); background: var(--panel); color: var(--text); text-decoration: none; }
+  button.primary, a.button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+  button.danger { color: var(--danger); border-color: var(--danger); }
+  button[disabled] { opacity: .5; cursor: default; }
+  .tablewrap { overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { text-align: left; padding: 9px 14px; border-bottom: 1px solid var(--line);
+           white-space: nowrap; max-width: 340px; overflow: hidden; text-overflow: ellipsis; }
+  tr:last-child td { border-bottom: 0; }
+  th { font-weight: 600; color: var(--muted); font-size: 13px; }
+  th button { all: unset; cursor: pointer; }
+  th button:focus-visible { outline: 2px solid var(--accent); }
+  tbody tr { cursor: pointer; }
+  tbody tr:hover { background: var(--bg); }
+  form.object { background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+                padding: 20px; max-width: 640px; }
+  .field { margin-bottom: 16px; }
+  .field label { display: block; font-weight: 600; margin-bottom: 5px; }
+  .field input[type=text], .field input[type=number], .field input[type=password] { width: 100%; }
+  .field .problem { color: var(--danger); font-size: 13px; margin-top: 4px; }
+  .muted { color: var(--muted); }
+  .notice { padding: 10px 14px; border-radius: 6px; margin-bottom: 14px; border: 1px solid var(--danger); color: var(--danger); }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; }
+  .cards a { background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+             padding: 18px; color: var(--text); text-decoration: none; font-weight: 600; }
+  .cards a:hover { border-color: var(--accent); }
+  .signin { max-width: 420px; margin: 12vh auto; }
+  @media (max-width: 720px) { .layout { grid-template-columns: 1fr; } nav { border-right: 0; border-bottom: 1px solid var(--line); } }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+"use strict";
+// The admin is one page. It asks the API beside it (./api) which models
+// there are and draws their lists and forms from that description.
+const api = location.pathname.replace(/\/$/, "") + "/api";
+const app = document.getElementById("app");
+let site = null;
+
+// h builds an element. Text always goes in as text, never as HTML.
+function h(tag, attrs, ...children) {
+  const el = document.createElement(tag);
+  for (const [key, value] of Object.entries(attrs || {})) {
+    if (key.startsWith("on")) el.addEventListener(key.slice(2), value);
+    else if (value === true) el.setAttribute(key, "");
+    else if (value !== false && value != null) el.setAttribute(key, value);
+  }
+  for (const child of children.flat()) {
+    if (child != null && child !== false) el.append(child);
+  }
+  return el;
+}
+
+const token = {
+  get: () => sessionStorage.getItem("gorf-admin-token") || "",
+  set: (value) => sessionStorage.setItem("gorf-admin-token", value),
+  clear: () => sessionStorage.removeItem("gorf-admin-token"),
+};
+
+// request calls the API and returns {status, body}.
+async function request(method, path, body) {
+  const headers = {};
+  if (token.get()) headers.Authorization = "Bearer " + token.get();
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  const reply = await fetch(api + path, {
+    method, headers, body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const text = await reply.text();
+  let parsed = null;
+  try { parsed = text ? JSON.parse(text) : null; } catch (_) { /* not JSON */ }
+  return { status: reply.status, body: parsed };
+}
+
+function messageOf(reply) {
+  return (reply.body && reply.body.message) || "The server answered " + reply.status + ".";
+}
+
+function signIn(problem) {
+  const input = h("input", { type: "password", id: "token", autocomplete: "off", style: "width:100%" });
+  app.replaceChildren(h("div", { class: "signin" },
+    h("h1", {}, "Sign in"),
+    problem && h("div", { class: "notice" }, problem),
+    h("form", { class: "object", onsubmit: (e) => { e.preventDefault(); token.set(input.value.trim()); start(); } },
+      h("div", { class: "field" },
+        h("label", { for: "token" }, "Access token"),
+        input,
+        h("div", { class: "muted", style: "margin-top:6px" }, "A token of a staff user. It is kept for this tab only.")),
+      h("button", { class: "primary" }, "Sign in"))));
+  input.focus();
+}
+
+async function start() {
+  const reply = await request("GET", "");
+  if (reply.status === 401) return signIn(token.get() ? messageOf(reply) : null);
+  if (reply.status === 403) return signIn(messageOf(reply));
+  if (reply.status !== 200) {
+    return app.replaceChildren(h("main", {}, h("div", { class: "notice" }, messageOf(reply))));
+  }
+  site = reply.body;
+  document.title = site.title;
+  route();
+}
+
+function shell(current, ...content) {
+  app.replaceChildren(
+    h("header", {},
+      h("a", { class: "home", href: "#/" }, site.title),
+      h("span", { class: "spacer" }),
+      h("button", { onclick: () => { token.clear(); site = null; signIn(); } }, "Sign out")),
+    h("div", { class: "layout" },
+      h("nav", {}, site.models.map((m) =>
+        h("a", { href: "#/" + m.slug, class: current === m.slug ? "current" : null }, m.name))),
+      h("main", {}, content)));
+}
+
+function route() {
+  if (!site) return;
+  const [path, query] = location.hash.replace(/^#\/?/, "").split("?");
+  const [slug, id] = path.split("/").map(decodeURIComponent);
+  const model = site.models.find((m) => m.slug === slug);
+  if (!model) return home();
+  if (id === undefined || id === "") return list(model, new URLSearchParams(query || ""));
+  return edit(model, id === "new" ? null : id);
+}
+
+function home() {
+  shell(null,
+    h("h1", {}, site.title),
+    site.models.length === 0 && h("p", { class: "muted" }, "No models are registered."),
+    h("div", { class: "cards" }, site.models.map((m) => h("a", { href: "#/" + m.slug }, m.name))));
+}
+
+// show writes a value for a table cell.
+function show(value, field) {
+  if (value === null || value === undefined) return "";
+  if (field && field.type === "boolean") return value ? "Yes" : "No";
+  if (field && field.type === "datetime") {
+    const date = new Date(value);
+    return isNaN(date) ? String(value) : date.toLocaleString();
+  }
+  if (typeof value === "object") return JSON.stringify(value);
+  return String(value);
+}
+
+async function list(model, params) {
+  const reply = await request("GET", "/" + model.slug + "?" + params);
+  if (reply.status === 401 || reply.status === 403) return signIn(messageOf(reply));
+  if (reply.status !== 200) return shell(model.slug, h("div", { class: "notice" }, messageOf(reply)));
+  const page = reply.body;
+  const go = (change) => {
+    const next = new URLSearchParams(params);
+    for (const [key, value] of Object.entries(change)) {
+      if (value === null || value === "") next.delete(key); else next.set(key, value);
+    }
+    location.hash = "#/" + model.slug + "?" + next;
+  };
+  const columns = model.list.map((name) => model.fields.find((f) => f.name === name));
+  const ordering = params.get("ordering") || "";
+  const pageNumber = Number(params.get("page") || 1);
+
+  const search = h("input", { type: "search", placeholder: "Search", value: params.get("search") || "",
+    "aria-label": "Search " + model.name });
+  shell(model.slug,
+    h("h1", {}, model.name),
+    h("div", { class: "bar" },
+      model.search && h("form", { onsubmit: (e) => { e.preventDefault(); go({ search: search.value, page: null }); } }, search),
+      h("span", { class: "muted" }, page.count + (page.count === 1 ? " object" : " objects")),
+      h("span", { class: "spacer" }),
+      h("a", { class: "button primary", href: "#/" + model.slug + "/new" }, "New")),
+    h("div", { class: "tablewrap" }, h("table", {},
+      h("thead", {}, h("tr", {}, columns.map((f) => {
+        if (!model.sortable.includes(f.name)) return h("th", {}, f.name);
+        const mark = ordering === f.name ? " ▲" : ordering === "-" + f.name ? " ▼" : "";
+        return h("th", {}, h("button", {
+          onclick: () => go({ ordering: ordering === f.name ? "-" + f.name : f.name, page: null }),
+        }, f.name + mark));
+      }))),
+      h("tbody", {}, page.results.map((object) =>
+        h("tr", { onclick: () => { location.hash = "#/" + model.slug + "/" + encodeURIComponent(idOf(model, object)); } },
+          columns.map((f) => h("td", {}, show(object[f.name], f))))),
+        page.results.length === 0 && h("tr", {}, h("td", { colspan: columns.length, class: "muted" }, "Nothing here."))))),
+    h("div", { class: "bar", style: "margin-top:14px" },
+      h("button", { disabled: !page.previous, onclick: () => go({ page: pageNumber - 1 }) }, "Previous"),
+      h("span", { class: "muted" }, "Page " + pageNumber),
+      h("button", { disabled: !page.next, onclick: () => go({ page: pageNumber + 1 }) }, "Next")));
+}
+
+// idOf finds an object's id: the field called id, or else the first
+// read-only one.
+function idOf(model, object) {
+  if ("id" in object) return object.id;
+  const key = model.fields.find((f) => f.read_only) || model.fields[0];
+  return object[key.name];
+}
+
+// control builds the input for a field and a function that reads it back.
+function control(field, value) {
+  const id = "field-" + field.name;
+  const disabled = field.read_only;
+  if (field.type === "boolean") {
+    const el = h("input", { type: "checkbox", id, disabled });
+    el.checked = Boolean(value);
+    return { el, read: () => el.checked };
+  }
+  if (field.type === "integer" || field.type === "number") {
+    const el = h("input", { type: "number", id, disabled, step: field.type === "integer" ? "1" : "any",
+      value: value === null || value === undefined ? "" : value });
+    return { el, read: () => (el.value === "" ? (field.nullable ? null : 0) : Number(el.value)) };
+  }
+  if (field.type === "array" || field.type === "object") {
+    const el = h("textarea", { id, disabled, spellcheck: "false" });
+    el.value = value === undefined ? "" : JSON.stringify(value, null, 2);
+    return { el, read: () => (el.value.trim() === "" ? null : JSON.parse(el.value)) };
+  }
+  const long = typeof value === "string" && (value.length > 80 || value.includes("\n"));
+  const el = long ? h("textarea", { id, disabled }) : h("input", { type: "text", id, disabled });
+  el.value = value === null || value === undefined ? "" : String(value);
+  return { el, read: () => (el.value === "" && field.nullable ? null : el.value) };
+}
+
+async function edit(model, id) {
+  let object = {};
+  if (id !== null) {
+    const reply = await request("GET", "/" + model.slug + "/" + encodeURIComponent(id));
+    if (reply.status === 401 || reply.status === 403) return signIn(messageOf(reply));
+    if (reply.status !== 200) return shell(model.slug, h("div", { class: "notice" }, messageOf(reply)));
+    object = reply.body;
+  }
+  const fields = model.fields.filter((f) => id !== null || !f.read_only);
+  const controls = fields.map((f) => ({ field: f, ...control(f, object[f.name]), problem: h("div", { class: "problem" }) }));
+  const notice = h("div", {});
+
+  async function save(event) {
+    event.preventDefault();
+    notice.replaceChildren();
+    const body = {};
+    for (const c of controls) {
+      c.problem.textContent = "";
+      if (c.field.read_only) continue;
+      try { body[c.field.name] = c.read(); }
+      catch (_) { c.problem.textContent = "is not valid JSON"; return; }
+    }
+    const reply = id === null
+      ? await request("POST", "/" + model.slug, body)
+      : await request("PUT", "/" + model.slug + "/" + encodeURIComponent(id), body);
+    if (reply.status === 200 || reply.status === 201) { location.hash = "#/" + model.slug; return; }
+    const problems = (reply.body && reply.body.fields) || {};
+    for (const c of controls) c.problem.textContent = problems[c.field.name] || "";
+    notice.replaceChildren(h("div", { class: "notice" }, messageOf(reply)));
+  }
+
+  async function remove() {
+    if (!confirm("Delete this " + model.name + "? This cannot be undone.")) return;
+    const reply = await request("DELETE", "/" + model.slug + "/" + encodeURIComponent(id));
+    if (reply.status === 204) { location.hash = "#/" + model.slug; return; }
+    notice.replaceChildren(h("div", { class: "notice" }, messageOf(reply)));
+  }
+
+  shell(model.slug,
+    h("h1", {}, id === null ? "New " + model.name : model.name + " " + id),
+    notice,
+    h("form", { class: "object", onsubmit: save },
+      controls.map((c) => h("div", { class: "field" },
+        h("label", { for: "field-" + c.field.name }, c.field.name + (c.field.required ? " *" : "")),
+        c.el, c.problem)),
+      h("div", { class: "bar", style: "margin:0" },
+        h("button", { class: "primary" }, "Save"),
+        h("a", { class: "button", href: "#/" + model.slug }, "Cancel"),
+        h("span", { class: "spacer" }),
+        id !== null && h("button", { type: "button", class: "danger", onclick: remove }, "Delete"))));
+}
+
+window.addEventListener("hashchange", route);
+start();
+</script>
+</body>
+</html>

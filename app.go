@@ -65,6 +65,12 @@ func (r *Router) Group(path string, handlers ...gin.HandlerFunc) *Router {
 	}
 }
 
+// Undocumented returns the same router with its resources left out of the
+// project's OpenAPI document, for routes that are not part of the public API.
+func (r *Router) Undocumented() *Router {
+	return &Router{IRouter: r.IRouter, base: r.base}
+}
+
 // joinPath joins two route paths with exactly one slash between them.
 func joinPath(base, path string) string {
 	joined := strings.TrimRight(base, "/") + "/" + strings.Trim(path, "/")
