@@ -6,6 +6,8 @@ Notable changes to gorf. The format follows
 
 ## Unreleased
 
+## 0.4.0
+
 - A string tagged `gorf:"text"` holds long text: the admin and the
   browsable API draw a text area for it from the start
   (`admin.ModelOptions.TextFields` does the same for a model that cannot
@@ -22,7 +24,7 @@ Notable changes to gorf. The format follows
   DynamoDB, beside `gormi` for GORM. It has ids of its own, fields held
   unique (`gorf:"unique"`), a helper that makes a table for DynamoDB
   Local, and `dynamo.NewMemory()` for tests.
-- `Repository.List` returns a `gorf.Listing`: the objects, their total, or
+- Changed: `Repository.List` returns a `gorf.Listing`: the objects, their total, or
   -1 from a store that does not count, and the cursor of the next page.
   A store says what it can do with `Abilities`; a ViewSet over one that
   pages by cursor takes `?cursor=` and leaves `count` out, and one that
