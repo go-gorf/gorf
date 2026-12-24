@@ -105,6 +105,13 @@ project, err := gorf.New(settings, users, todosApp, site)
   <img src="docs/img/admin-list-light.png" alt="The admin's list of todos">
 </picture>
 
+It has a sign-in page, and a switch for light and dark:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/admin-login-dark.png">
+  <img src="docs/img/admin-login-light.png" alt="The admin's sign-in page">
+</picture>
+
 ## Signing in
 
 | | |
