@@ -6,6 +6,14 @@ Notable changes to gorf. The format follows
 
 ## Unreleased
 
+- The admin's list has one toolbar, with the search box and a switch for
+  each filter; "Delete selected" is in a bar that appears once rows are
+  ticked, in place of Django's action menu; and the number of objects is
+  under the title.
+- The admin's forms keep their Save buttons in view while a long form is
+  scrolled, show a yes-or-no field in line with the others, and show
+  placeholders while a page loads.
+
 ## 0.3.0
 
 - Changed: the `gorf` command uses Django's names. `gorf init`, `gorf app`

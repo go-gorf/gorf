@@ -3,8 +3,9 @@
 Package `admin` is an app that gives every model you register pages to
 list, search, sort, filter, create, edit and delete its objects. It comes
 with gorf and is switched on in every project `gorf startproject` writes.
-It is laid out as Django's admin is, so it should need no explaining to
-anyone who has used that.
+It is laid out much as Django's admin is, so it should need no explaining
+to anyone who has used that, and departs from it where something else
+reads better.
 
 ![The admin's sign-in page](img/admin-login-light.png#only-light)
 ![The admin's sign-in page](img/admin-login-dark.png#only-dark)
@@ -31,10 +32,10 @@ The pages are at `/admin`.
 - **The first page**, Site administration, lists every model with how
   many objects it has.
 - **A list** ("Select todo to change") can be searched, sorted by a click
-  on a column, and narrowed by any yes-or-no field with the filter beside
-  it. Tick rows and choose "Delete selected" to delete several; it asks
-  first. Search, order, filters and page are all in the address, so a
-  list can be linked to.
+  on a column, and narrowed by any yes-or-no field with the switches
+  beside the search box. Tick rows and a bar appears with "Delete
+  selected"; it asks first. Search, order, filters and page are all in
+  the address, so a list can be linked to.
 - **A form** is drawn from the model's own fields: a switch for a `bool`,
   a number for an `int`, a date-and-time picker for a time, boxes to tick
   where a field has [choices](#options). Read-only fields are shown

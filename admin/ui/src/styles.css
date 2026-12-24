@@ -655,38 +655,116 @@ table.index tbody tr:hover {
 
 .toolbar {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin-bottom: 14px;
+}
+
+.toolbar .search {
+  display: flex;
   gap: 8px;
-  margin-bottom: 16px;
+  flex: 1 1 280px;
+  max-width: 420px;
 }
 
-.toolbar input {
-  max-width: 340px;
+/* A filter: a few choices side by side, one of them pressed. */
+
+.segmented {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--panel);
+  border: 1px solid var(--line-strong);
 }
 
-.actions-bar {
+.segmented-label {
+  padding: 0 8px 0 9px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.segmented button {
+  min-height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.segmented button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+/* Shown once rows are ticked: what can be done with them. */
+
+.selection-bar {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 8px 12px;
+  margin-bottom: 10px;
+  padding: 6px 8px 6px 16px;
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
   font-size: 14px;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-bottom: 0;
-  border-radius: var(--radius) var(--radius) 0 0;
 }
 
-.actions-bar select {
-  width: auto;
-  padding: 5px 10px;
-}
-
-.actions-bar button {
+.selection-bar button {
   min-height: 32px;
   padding: 0 12px;
 }
 
-.actions-bar + .table-wrap {
-  border-radius: 0 0 var(--radius) var(--radius);
+.selection-bar button.danger {
+  background: var(--panel);
+}
+
+.subtitle {
+  margin-top: 2px;
+  font-size: 14px;
+}
+
+/* A grey bar where something is still on its way. */
+
+.bone {
+  display: block;
+  height: 14px;
+  width: 100%;
+  max-width: 420px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--hover), var(--line), var(--hover));
+  background-size: 200% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+
+.bone.short {
+  max-width: 90px;
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 100% 0;
+  }
+
+  to {
+    background-position: -100% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bone {
+    animation: none;
+  }
+}
+
+tbody tr.none.loading td {
+  text-align: left;
+  padding: 16px;
 }
 
 th.tick,
@@ -1027,13 +1105,26 @@ textarea:disabled {
   margin-left: 186px;
 }
 
+.state {
+  font-weight: 400;
+  color: var(--muted);
+  min-width: 2.2em;
+}
+
+.aligned .field > label.switch {
+  padding-top: 8px;
+}
+
 .submit-row {
+  position: sticky;
+  bottom: 0;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   padding: 14px 20px;
-  background: color-mix(in srgb, var(--hover) 70%, transparent);
+  background: color-mix(in srgb, var(--hover) 70%, var(--panel));
+  border-top: 1px solid var(--line);
   border-radius: 0 0 var(--radius) var(--radius);
 }
 
@@ -1145,56 +1236,6 @@ button.link:focus-visible {
   border-radius: 3px;
 }
 
-/* A list with its filters beside it. */
-
-.list-layout.filtered {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 200px;
-  gap: 20px;
-  align-items: start;
-}
-
-.filter-panel {
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  overflow: hidden;
-  background: var(--panel);
-  padding-bottom: 8px;
-}
-
-.filter-group h3 {
-  margin: 12px 14px 4px;
-  font-size: 13px;
-  font-weight: 650;
-}
-
-button.filter {
-  display: flex;
-  justify-content: flex-start;
-  width: 100%;
-  min-height: 30px;
-  padding: 0 14px 0 22px;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: var(--accent);
-  font-weight: 400;
-  font-size: 14px;
-}
-
-button.filter.current {
-  color: var(--text);
-  font-weight: 650;
-  box-shadow: inset 3px 0 0 var(--accent);
-  background: var(--accent-soft);
-}
-
-a.clear-filters {
-  display: block;
-  padding: 10px 14px 0;
-  font-size: 13px;
-  color: var(--danger);
-}
 
 input[type="datetime-local"] {
   max-width: 260px;
@@ -1239,8 +1280,7 @@ input[type="datetime-local"] {
     padding: 20px 16px 48px;
   }
 
-  .form-layout,
-  .list-layout.filtered {
+  .form-layout {
     grid-template-columns: 1fr;
   }
 

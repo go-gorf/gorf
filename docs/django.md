@@ -93,6 +93,6 @@ The names are Django's on purpose. There are also `gorf createuser`,
 - **The admin is a React app** compiled into your program, laid out as
   Django's is: the site's name and who is signed in across the top, the
   way back under it, the models down the left, "Select todo to change",
-  "Delete selected", filters beside a list and the three Save buttons.
+  "Delete selected", filters on a list and the three Save buttons.
   It does not yet have actions of your own, inlines, a date hierarchy or
   a history of changes.

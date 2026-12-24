@@ -15,7 +15,6 @@ interface Props {
 // What is shown is all in the address, so a list can be linked to.
 export function ModelList({ model, query, say, onSessionEnded }: Props) {
   const [chosen, setChosen] = useState<string[]>([]);
-  const [action, setAction] = useState("");
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [reloads, setReloads] = useState(0);
@@ -47,7 +46,6 @@ export function ModelList({ model, query, say, onSessionEnded }: Props) {
     const results = await Promise.allSettled(chosen.map((id) => api.remove(model.slug, id)));
     setBusy(false);
     setConfirming(false);
-    setAction("");
     const refused = results.filter((r) => r.status === "rejected");
     if (refused.some((r) => r.reason instanceof ApiError && r.reason.status === 401)) return onSessionEnded();
     const done = results.length - refused.length;
@@ -96,40 +94,18 @@ export function ModelList({ model, query, say, onSessionEnded }: Props) {
   return (
     <>
       <header className="page-head">
-        <h1>
-          Select {name} to {mayChange ? "change" : "view"}
-        </h1>
+        <div>
+          <h1>
+            Select {name} to {mayChange ? "change" : "view"}
+          </h1>
+          <p className="muted subtitle">{page ? plural(page.count, name) : "\u00a0"}</p>
+        </div>
         {mayAdd && (
           <a className="button primary" href={href(model.slug, "new")}>
-            Add {name} <span aria-hidden="true">+</span>
+            <span aria-hidden="true">+</span> Add {name}
           </a>
         )}
       </header>
-
-      {model.search && (
-        <form className="toolbar" onSubmit={submitSearch} role="search">
-          <input
-            type="search"
-            placeholder={`Search ${model.name}`}
-            aria-label={`Search ${model.name}`}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          <button>Search</button>
-          {query.get("search") && (
-            <button
-              type="button"
-              className="quiet"
-              onClick={() => {
-                setSearch("");
-                change({ search: null, page: null });
-              }}
-            >
-              Clear
-            </button>
-          )}
-        </form>
-      )}
 
       {error && (
         <div className="notice" role="alert">
@@ -137,21 +113,71 @@ export function ModelList({ model, query, say, onSessionEnded }: Props) {
         </div>
       )}
 
-      <div className={filters.length > 0 ? "list-layout filtered" : "list-layout"}>
-      <div className="list-main">
-      {mayDelete && (
-        <div className="actions-bar">
-          <label htmlFor="action">Action:</label>
-          <select id="action" value={action} onChange={(e) => setAction(e.target.value)}>
-            <option value="">---------</option>
-            <option value="delete">Delete selected {name}s</option>
-          </select>
-          <button disabled={action === "" || chosen.length === 0} onClick={() => setConfirming(true)}>
-            Go
-          </button>
-          <span className="muted">
+      {(model.search || filters.length > 0) && (
+        <div className="toolbar">
+          {model.search && (
+            <form className="search" onSubmit={submitSearch} role="search">
+              <input
+                type="search"
+                placeholder={`Search ${name}s`}
+                aria-label={`Search ${name}s`}
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+              <button>Search</button>
+            </form>
+          )}
+          {filters.map((field) => {
+            const now = query.get(field);
+            return (
+              <div key={field} className="segmented" role="group" aria-label={`Filter by ${label(field).toLowerCase()}`}>
+                <span className="segmented-label">{label(field)}</span>
+                {[
+                  { value: null, text: "All" },
+                  { value: "true", text: "Yes" },
+                  { value: "false", text: "No" },
+                ].map((option) => (
+                  <button
+                    key={option.text}
+                    type="button"
+                    aria-pressed={now === option.value}
+                    onClick={() => change({ [field]: option.value, page: null })}
+                  >
+                    {option.text}
+                  </button>
+                ))}
+              </div>
+            );
+          })}
+          {(query.get("search") || activeFilters > 0) && (
+            <button
+              type="button"
+              className="quiet"
+              onClick={() => {
+                setSearch("");
+                const next = withoutFilters();
+                next.delete("search");
+                go(model.slug, undefined, next);
+              }}
+            >
+              Clear
+            </button>
+          )}
+        </div>
+      )}
+
+      {chosen.length > 0 && (
+        <div className="selection-bar" role="status">
+          <strong>
             {chosen.length} of {ids.length} selected
-          </span>
+          </strong>
+          <span className="spacer" />
+          <button type="button" className="quiet" onClick={() => setChosen([])}>
+            Clear selection
+          </button>
+          <button type="button" className="danger" onClick={() => setConfirming(true)}>
+            Delete selected
+          </button>
         </div>
       )}
 
@@ -212,70 +238,33 @@ export function ModelList({ model, query, say, onSessionEnded }: Props) {
                 </td>
               </tr>
             )}
-            {!page && !error && (
-              <tr className="none">
-                <td colSpan={width}>Loading…</td>
-              </tr>
-            )}
+            {!page &&
+              !error &&
+              [0, 1, 2].map((n) => (
+                <tr key={n} className="none loading" aria-hidden={n > 0}>
+                  <td colSpan={width}>
+                    <span className="bone" />
+                    {n === 0 && <span className="sr">Loading…</span>}
+                  </td>
+                </tr>
+              ))}
           </tbody>
         </table>
       </div>
 
-      {page && (
+      {page && (page.previous || page.next) && (
         <footer className="pager">
           <span className="muted">
-            {first !== null
-              ? `${first}–${first + page.results.length - 1} of ${plural(page.count, name)}`
-              : plural(page.count, name)}
+            {first !== null ? `${first}–${first + page.results.length - 1} of ${page.count.toLocaleString()}` : `Page ${number}`}
           </span>
-          {(page.previous || page.next) && (
-            <>
-              <button disabled={!page.previous} onClick={() => change({ page: String(number - 1) })}>
-                Previous
-              </button>
-              <button disabled={!page.next} onClick={() => change({ page: String(number + 1) })}>
-                Next
-              </button>
-            </>
-          )}
+          <button disabled={!page.previous} onClick={() => change({ page: String(number - 1) })}>
+            ← Previous
+          </button>
+          <button disabled={!page.next} onClick={() => change({ page: String(number + 1) })}>
+            Next →
+          </button>
         </footer>
       )}
-
-      </div>
-
-      {filters.length > 0 && (
-        <aside className="filter-panel" aria-label="Filter">
-          <div className="module-title">Filter</div>
-          {activeFilters > 0 && (
-            <a className="clear-filters" href={href(model.slug, undefined, withoutFilters())}>
-              ✕ Clear all filters
-            </a>
-          )}
-          {filters.map((field) => {
-            const now = query.get(field);
-            return (
-              <div key={field} className="filter-group">
-                <h3>By {label(field).toLowerCase()}</h3>
-                {[
-                  { value: null, text: "All" },
-                  { value: "true", text: "Yes" },
-                  { value: "false", text: "No" },
-                ].map((option) => (
-                  <button
-                    key={option.text}
-                    className={now === option.value ? "filter current" : "filter"}
-                    aria-pressed={now === option.value}
-                    onClick={() => change({ [field]: option.value, page: null })}
-                  >
-                    {option.text}
-                  </button>
-                ))}
-              </div>
-            );
-          })}
-        </aside>
-      )}
-      </div>
 
       {confirming && (
         <div className="backdrop" onClick={() => setConfirming(false)}>

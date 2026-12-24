@@ -181,7 +181,17 @@ export function ModelForm({ model, id, say, onSessionEnded }: Props) {
         </div>
       )}
 
-      {row === null && !error && <p className="muted">Loading…</p>}
+      {row === null && !error && (
+        <div className="panel aligned" aria-busy="true">
+          {[0, 1, 2, 3].map((n) => (
+            <div key={n} className="field">
+              <span className="bone short" />
+              <span className="bone" />
+            </div>
+          ))}
+          <span className="sr">Loading…</span>
+        </div>
+      )}
 
       {row !== null && (
         <div className="form-layout">
@@ -339,10 +349,11 @@ function FieldInput({ field, value, problem, choices, disabled, onChange }: Inpu
   if (field.type === "boolean") {
     return (
       <div className="field">
-        <label className="switch" htmlFor={id}>
+        <label htmlFor={id}>{name}</label>
+        <label className="switch">
           <input id={id} type="checkbox" checked={Boolean(value)} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
           <span className="track" aria-hidden="true" />
-          <span>{name}</span>
+          <span className="state">{value ? "Yes" : "No"}</span>
         </label>
         {problem && (
           <p className="problem" id={described}>
