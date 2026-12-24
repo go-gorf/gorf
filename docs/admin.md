@@ -2,7 +2,7 @@
 
 Package `admin` is an app that gives every model you register pages to
 list, search, sort, create, edit and delete its objects. It comes with
-gorf and is switched on in every project `gorf init` writes.
+gorf and is switched on in every project `gorf startproject` writes.
 
 ![The admin's sign-in page](img/admin-login-light.png#only-light)
 ![The admin's sign-in page](img/admin-login-dark.png#only-dark)
@@ -127,7 +127,7 @@ admin.New(admin.Options{
 A disabled admin has no pages, no API and no login: every address under
 its path is a 404, as if it had never been added. The rest of the project
 is untouched, and nothing else in the code has to change. A project from
-`gorf init` reads `ADMIN=off` this way already.
+`gorf startproject` reads `ADMIN=off` this way already.
 
 The page itself holds no data; everything it shows comes from its API at
 `/admin/api`, which the permissions guard and which is left out of the

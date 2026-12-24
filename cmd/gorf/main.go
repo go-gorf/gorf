@@ -1,8 +1,8 @@
 // Command gorf starts gorf projects and apps.
 //
 //	go install github.com/go-gorf/gorf/cmd/gorf@latest
-//	gorf init shop
-//	cd shop && gorf run
+//	gorf startproject shop
+//	cd shop && gorf runserver
 package main
 
 import (

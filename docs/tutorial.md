@@ -9,11 +9,11 @@ gorf itself, so what you read here compiles.
 
 ```bash
 go install github.com/go-gorf/gorf/cmd/gorf@latest
-gorf init todo
+gorf startproject todo
 cd todo
 ```
 
-`gorf init` writes a project with one app, `notes`, to start from. Here we
+`gorf startproject` writes a project with one app, `notes`, to start from. Here we
 write the app by hand to see each part.
 
 ## 2. A model

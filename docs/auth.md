@@ -38,7 +38,7 @@ There are four ways to sign requests in, and they can be combined:
 ### Local users
 
 Package `local` is an app that keeps users in the project's database, as
-Django does. This is what `gorf init` sets up.
+Django does. This is what `gorf startproject` sets up.
 
 ```go
 tokens, err := auth.NewHMAC(secret) // at least 32 bytes, kept out of the repository

@@ -37,8 +37,8 @@ Gorf needs Go 1.26 or later.
 
 ```bash
 go install github.com/go-gorf/gorf/cmd/gorf@latest
-gorf init shop
-cd shop && gorf run
+gorf startproject shop
+cd shop && gorf runserver
 ```
 
 Then open <http://localhost:8080/docs> and <http://localhost:8080/admin>, or go through the [tutorial](tutorial.md).

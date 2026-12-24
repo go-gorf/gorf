@@ -23,7 +23,7 @@ func run(t *testing.T, dir string, args ...string) (string, error) {
 
 func TestInitAndApp(t *testing.T) {
 	dir := t.TempDir()
-	out, err := run(t, dir, "init", "shop", "--no-tidy")
+	out, err := run(t, dir, "startproject", "shop", "--no-tidy")
 	if err != nil {
 		t.Fatal(err, out)
 	}
@@ -34,7 +34,7 @@ func TestInitAndApp(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	out, err = run(t, filepath.Join(dir, "shop", "apps"), "app", "orders", "--model", "Purchase")
+	out, err = run(t, filepath.Join(dir, "shop", "apps"), "startapp", "orders", "--model", "Purchase")
 	if err != nil {
 		t.Fatal(err, out)
 	}
@@ -42,10 +42,10 @@ func TestInitAndApp(t *testing.T) {
 		t.Errorf("app does not say what to add to project.go:\n%s", out)
 	}
 
-	if _, err := run(t, dir, "init", "shop", "--no-tidy"); err == nil {
+	if _, err := run(t, dir, "startproject", "shop", "--no-tidy"); err == nil {
 		t.Error("init wrote over a project that is there")
 	}
-	if _, err := run(t, dir, "init"); err == nil {
+	if _, err := run(t, dir, "startproject"); err == nil {
 		t.Error("init without a name was accepted")
 	}
 }
@@ -100,14 +100,14 @@ func main() {
 
 func TestRunRunsTheProjectHere(t *testing.T) {
 	dir := program(t)
-	out, err := run(t, dir, "run", "--", "serve", "--fast")
+	out, err := run(t, dir, "runserver", "--", "serve", "--fast")
 	if err != nil || !strings.Contains(out, "ran with: serve --fast") {
 		t.Fatalf("got %q, %v", out, err)
 	}
-	if _, err := run(t, dir, "run", "--", "fail"); err == nil {
+	if _, err := run(t, dir, "runserver", "--", "fail"); err == nil {
 		t.Error("a project that failed was reported as fine")
 	}
-	if _, err := run(t, t.TempDir(), "run"); err == nil {
+	if _, err := run(t, t.TempDir(), "runserver"); err == nil {
 		t.Error("running where there is no project was reported as fine")
 	}
 }

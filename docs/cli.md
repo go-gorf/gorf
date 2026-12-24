@@ -4,11 +4,11 @@
 go install github.com/go-gorf/gorf/cmd/gorf@latest
 ```
 
-## gorf init
+## gorf startproject
 
 ```bash
-gorf init shop
-gorf init shop --module github.com/acme/shop
+gorf startproject shop
+gorf startproject shop --module github.com/acme/shop
 ```
 
 Writes a project into a new directory of that name: `main.go`,
@@ -16,12 +16,12 @@ Writes a project into a new directory of that name: `main.go`,
 set up, a first test, `go.mod`, and one app, `apps/notes`, to start from. It then runs `go mod tidy` there;
 `--no-tidy` leaves that to you.
 
-## gorf app
+## gorf startapp
 
 ```bash
 cd apps
-gorf app orders
-gorf app blog_posts --model Post
+gorf startapp orders
+gorf startapp blog_posts --model Post
 ```
 
 Writes a new app into a directory of that name: a model and an app that
@@ -102,10 +102,10 @@ there is no Go, the project's own program takes the same commands:
 ./shop createuser maria@example.com
 ```
 
-## gorf run
+## gorf runserver
 
 ```bash
-gorf run
+gorf runserver
 ```
 
 Runs the project in the current directory, as `go run .` does.

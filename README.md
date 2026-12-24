@@ -50,11 +50,11 @@ go install github.com/go-gorf/gorf/cmd/gorf@latest
 ```
 
 ```bash
-gorf init shop
+gorf startproject shop
 ```
 
 ```bash
-cd shop && gorf run
+cd shop && gorf runserver
 ```
 
 Then open http://localhost:8080/docs. To add gorf to a project you already
@@ -180,7 +180,7 @@ want the same way of working in Go. The names are kept wherever they fit:
 
 | Django | gorf |
 | --- | --- |
-| `startproject`, `startapp`, `runserver` | `gorf init`, `gorf app`, `gorf run` |
+| `startproject`, `startapp`, `runserver` | `gorf startproject`, `gorf startapp`, `gorf runserver` |
 | `createsuperuser`, `changepassword` | `gorf createsuperuser`, `gorf changepassword` |
 | `INSTALLED_APPS` | The apps given to `gorf.New` |
 | `ModelViewSet` | `gorf.ViewSet[T]` |

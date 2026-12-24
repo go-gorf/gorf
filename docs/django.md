@@ -8,9 +8,9 @@ names are Django's. This page says where to find each thing.
 
 | Django | gorf |
 | --- | --- |
-| `django-admin startproject shop` | `gorf init shop` |
-| `manage.py startapp orders` | `gorf app orders` |
-| `manage.py runserver` | `gorf run` |
+| `django-admin startproject shop` | `gorf startproject shop` |
+| `manage.py startapp orders` | `gorf startapp orders` |
+| `manage.py runserver` | `gorf runserver` |
 | `manage.py createsuperuser` | `gorf createsuperuser tom@example.com` |
 | `manage.py changepassword` | `gorf changepassword tom@example.com` |
 | `manage.py test` | `go test ./...` |

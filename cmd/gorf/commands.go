@@ -34,10 +34,10 @@ func newInit() *cobra.Command {
 	var module string
 	var noTidy bool
 	cmd := &cobra.Command{
-		Use:   "init <name>",
+		Use:   "startproject <name>",
 		Short: "Write a new project into a directory of that name",
-		Example: `  gorf init shop
-  gorf init shop --module github.com/acme/shop`,
+		Example: `  gorf startproject shop
+  gorf startproject shop --module github.com/acme/shop`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			root, err := scaffold.Project(".", args[0], module)
@@ -52,7 +52,7 @@ func newInit() *cobra.Command {
 					return fmt.Errorf("the project is written, but go mod tidy failed in it: %w", err)
 				}
 			}
-			fmt.Fprintf(out, "\nTo run it:\n\n  cd %s\n  gorf run\n\nThen open http://localhost:8080/docs\n", root)
+			fmt.Fprintf(out, "\nTo run it:\n\n  cd %s\n  gorf runserver\n\nThen open http://localhost:8080/docs\n", root)
 			return nil
 		},
 	}
@@ -64,12 +64,12 @@ func newInit() *cobra.Command {
 func newApp() *cobra.Command {
 	var model string
 	cmd := &cobra.Command{
-		Use:   "app <name>",
+		Use:   "startapp <name>",
 		Short: "Write a new app into a directory of that name",
 		Long: `Write a new app into a directory of that name, inside the current one.
 Run it from the project's apps directory.`,
-		Example: `  cd apps && gorf app orders
-  gorf app blog_posts --model Post`,
+		Example: `  cd apps && gorf startapp orders
+  gorf startapp blog_posts --model Post`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			root, err := scaffold.App(".", args[0], model)
@@ -87,8 +87,11 @@ Run it from the project's apps directory.`,
 
 func newRun() *cobra.Command {
 	return &cobra.Command{
-		Use:   "run [-- arguments for the project]",
+		Use:   "runserver [-- arguments for the project]",
 		Short: "Run the project in the current directory (go run .)",
+		Long: `Run the project in the current directory, as go run . does. Where it
+listens is the project's own setting: a project from startproject reads
+ADDR, such as ADDR=localhost:9000.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return goCommand(cmd, ".", append([]string{"run", "."}, args...)...)
 		},
