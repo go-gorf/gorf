@@ -1,0 +1,118 @@
+// Package gorf is a Django inspired REST framework for Go, built on Gin.
+//
+// A project is a set of apps. An app owns its models and its routes, and a
+// ViewSet turns a model into a full REST resource: list, create, retrieve,
+// update and delete, with validation, permissions, pagination, filtering,
+// search, ordering and an OpenAPI description.
+package gorf
+
+import (
+	"fmt"
+	"net/http"
+
+	"github.com/gin-gonic/gin"
+)
+
+// Settings is what a project is built from. The zero value works.
+type Settings struct {
+	// Title and Version name the API in its OpenAPI document.
+	Title   string
+	Version string
+	// Addr is where Run listens. It defaults to ":8080".
+	Addr string
+	// Authenticators find out who sent a request. They are tried in order
+	// on every request; see Authentication.
+	Authenticators []Authenticator
+	// Middleware runs on every request, after the authenticators.
+	Middleware []gin.HandlerFunc
+	// DisableDocs leaves out /openapi.json and /docs.
+	DisableDocs bool
+}
+
+// Project is a configured set of apps behind one router.
+type Project struct {
+	settings Settings
+	engine   *gin.Engine
+	apps     []App
+	doc      *document
+}
+
+// New builds a project: it sets every app up, in the order given, and
+// registers its routes. An app that cannot be set up fails the whole project.
+func New(settings Settings, apps ...App) (*Project, error) {
+	if settings.Title == "" {
+		settings.Title = "Gorf API"
+	}
+	if settings.Version == "" {
+		settings.Version = "0.1.0"
+	}
+	if settings.Addr == "" {
+		settings.Addr = ":8080"
+	}
+
+	engine := gin.New()
+	engine.Use(gin.Logger(), gin.CustomRecovery(recovered))
+	engine.NoRoute(func(c *gin.Context) { Fail(c, NotFound("no such route")) })
+	if len(settings.Authenticators) > 0 {
+		engine.Use(Authentication(settings.Authenticators...))
+	}
+	engine.Use(settings.Middleware...)
+
+	p := &Project{
+		settings: settings,
+		engine:   engine,
+		doc:      &document{title: settings.Title, version: settings.Version},
+	}
+	engine.GET("/health", health)
+
+	router := &Router{IRouter: engine, doc: p.doc}
+	seen := map[string]bool{}
+	for _, app := range apps {
+		name := app.Name()
+		if name == "" {
+			return nil, fmt.Errorf("gorf: an app has no name")
+		}
+		if seen[name] {
+			return nil, fmt.Errorf("gorf: app %q is registered twice", name)
+		}
+		seen[name] = true
+		if err := app.Setup(p); err != nil {
+			return nil, fmt.Errorf("gorf: setting up app %q: %w", name, err)
+		}
+		app.Routes(router)
+		p.apps = append(p.apps, app)
+	}
+
+	if !settings.DisableDocs {
+		engine.GET("/openapi.json", func(c *gin.Context) { c.JSON(http.StatusOK, p.doc.build()) })
+		engine.GET("/docs", docsPage(settings.Title))
+	}
+	return p, nil
+}
+
+// Settings returns the settings the project was built from.
+func (p *Project) Settings() Settings { return p.settings }
+
+// Apps returns the project's apps, in the order they were registered.
+func (p *Project) Apps() []App { return append([]App(nil), p.apps...) }
+
+// Engine returns the Gin engine, for anything gorf does not cover.
+func (p *Project) Engine() *gin.Engine { return p.engine }
+
+// ServeHTTP makes a project an http.Handler, so it can be served by any
+// server and called directly in tests.
+func (p *Project) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	p.engine.ServeHTTP(w, r)
+}
+
+// OpenAPI returns the OpenAPI 3 document describing the project's resources.
+func (p *Project) OpenAPI() map[string]any { return p.doc.build() }
+
+// Run serves the project on Settings.Addr until the server stops.
+func (p *Project) Run() error {
+	return p.engine.Run(p.settings.Addr)
+}
+
+func health(c *gin.Context) {
+	c.JSON(http.StatusOK, gin.H{"status": "ok"})
+}

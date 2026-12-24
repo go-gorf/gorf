@@ -1,65 +1,75 @@
 package gorf
 
 import (
-	"fmt"
+	"strings"
+
 	"github.com/gin-gonic/gin"
-	"log"
 )
 
-// Apps array of all registered apps
-var Apps []App
-
-// App Gorp App interface
+// App is a reusable part of a project: it prepares what it needs and
+// registers its routes.
 type App interface {
+	// Name identifies the app; a project cannot hold two with one name.
 	Name() string
-	Description() string
-	Setup() error
-	Register(r *gin.Engine)
+	// Setup runs once, before the app's routes are registered.
+	Setup(p *Project) error
+	// Routes registers the app's routes.
+	Routes(r *Router)
 }
 
+// BaseApp is an App made of plain functions, for apps that need no type of
+// their own. Either function may be nil.
 type BaseApp struct {
-	Title        string
-	Info         string
-	RouteHandler func(r *gin.Engine)
-	SetUpHandler func() error
+	Title      string
+	Info       string
+	SetupFunc  func(p *Project) error
+	RoutesFunc func(r *Router)
 }
 
-func (app *BaseApp) Name() string {
-	return app.Title
-}
-func (app *BaseApp) Description() string {
-	return app.Info
-}
+// Name returns the app's title.
+func (a *BaseApp) Name() string { return a.Title }
 
-func (app *BaseApp) Setup() error {
-	fmt.Printf("Configuring the %v app", app.Name())
-	err := app.SetUpHandler()
-	if err != nil {
-		return err
+// Description returns what the app says about itself.
+func (a *BaseApp) Description() string { return a.Info }
+
+// Setup calls SetupFunc, if there is one.
+func (a *BaseApp) Setup(p *Project) error {
+	if a.SetupFunc == nil {
+		return nil
 	}
-	return nil
+	return a.SetupFunc(p)
 }
 
-func (app *BaseApp) Register(r *gin.Engine) {
-	app.RouteHandler(r)
-}
-
-// SetupApps Setup all apps
-func SetupApps() {
-	fmt.Println("Configuring apps...")
-	for _, app := range Apps {
-		err := app.Setup()
-		if err != nil {
-			log.Fatal("unable to configure apps, ", err.Error())
-		}
+// Routes calls RoutesFunc, if there is one.
+func (a *BaseApp) Routes(r *Router) {
+	if a.RoutesFunc != nil {
+		a.RoutesFunc(r)
 	}
 }
 
-// RegisterApps Register apps
-func RegisterApps(r *gin.Engine) {
-	registerInternalUrls(r)
-	fmt.Println("Registering apps...")
-	for _, app := range Apps {
-		app.Register(r)
+// Router is a Gin router that also remembers the resources registered on
+// it, so the project can describe them in its OpenAPI document. Every
+// method of gin.IRouter is available on it.
+type Router struct {
+	gin.IRouter
+	base string
+	doc  *document
+}
+
+// Group returns a router for the routes under path.
+func (r *Router) Group(path string, handlers ...gin.HandlerFunc) *Router {
+	return &Router{
+		IRouter: r.IRouter.Group(path, handlers...),
+		base:    joinPath(r.base, path),
+		doc:     r.doc,
 	}
+}
+
+// joinPath joins two route paths with exactly one slash between them.
+func joinPath(base, path string) string {
+	joined := strings.TrimRight(base, "/") + "/" + strings.Trim(path, "/")
+	if joined != "/" {
+		joined = strings.TrimRight(joined, "/")
+	}
+	return joined
 }

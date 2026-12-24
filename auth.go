@@ -1,0 +1,110 @@
+package gorf
+
+import (
+	"github.com/gin-gonic/gin"
+)
+
+// User is whoever sent a request.
+type User interface {
+	ID() string
+}
+
+// Authenticator finds out who sent a request. It returns nil and no error
+// when the request carries nothing it understands, so that another
+// authenticator can try, and an error when it carries credentials that
+// are wrong.
+type Authenticator interface {
+	Authenticate(c *gin.Context) (User, error)
+}
+
+const userKey = "gorf.user"
+
+// SetUser records who sent the request.
+func SetUser(c *gin.Context, user User) { c.Set(userKey, user) }
+
+// CurrentUser returns who sent the request, and false if nobody is signed in.
+func CurrentUser(c *gin.Context) (User, bool) {
+	value, ok := c.Get(userKey)
+	if !ok {
+		return nil, false
+	}
+	user, ok := value.(User)
+	return user, ok && user != nil
+}
+
+// Authentication is middleware that tries each authenticator in turn and
+// records the first user found. Wrong credentials end the request with a
+// 401. A request with no credentials goes on without a user: whether that
+// is allowed is for a Permission to say.
+//
+// Everything about one request is kept in its own gin.Context, never on
+// the authenticator, which is shared by all requests.
+func Authentication(authenticators ...Authenticator) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		for _, a := range authenticators {
+			user, err := a.Authenticate(c)
+			if err != nil {
+				Fail(c, err)
+				return
+			}
+			if user != nil {
+				SetUser(c, user)
+				break
+			}
+		}
+		c.Next()
+	}
+}
+
+// Action is what a request does to a resource.
+type Action string
+
+// The actions of a ViewSet.
+const (
+	ActionList     Action = "list"
+	ActionCreate   Action = "create"
+	ActionRetrieve Action = "retrieve"
+	ActionUpdate   Action = "update"
+	ActionDelete   Action = "delete"
+)
+
+// ReadOnly reports whether the action changes nothing.
+func (a Action) ReadOnly() bool { return a == ActionList || a == ActionRetrieve }
+
+// Permission decides whether a request may do an action. It returns nil
+// to allow it, and otherwise the error to answer with, usually
+// Unauthorized or Forbidden.
+type Permission func(c *gin.Context, action Action) error
+
+// AllowAny lets every request through.
+func AllowAny(*gin.Context, Action) error { return nil }
+
+// IsAuthenticated lets a request through only if someone is signed in.
+func IsAuthenticated(c *gin.Context, _ Action) error {
+	if _, ok := CurrentUser(c); !ok {
+		return Unauthorized("authentication required")
+	}
+	return nil
+}
+
+// IsAuthenticatedOrReadOnly lets anyone read and only the signed-in change.
+func IsAuthenticatedOrReadOnly(c *gin.Context, action Action) error {
+	if action.ReadOnly() {
+		return nil
+	}
+	return IsAuthenticated(c, action)
+}
+
+// Require is middleware that applies permissions to plain Gin routes, the
+// ones that are not part of a ViewSet.
+func Require(action Action, permissions ...Permission) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		for _, permission := range permissions {
+			if err := permission(c, action); err != nil {
+				Fail(c, err)
+				return
+			}
+		}
+		c.Next()
+	}
+}

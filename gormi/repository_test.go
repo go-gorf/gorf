@@ -1,0 +1,127 @@
+package gormi
+
+import (
+	"context"
+	"errors"
+	"path/filepath"
+	"testing"
+
+	"github.com/glebarez/sqlite"
+	"github.com/go-gorf/gorf"
+	"gorm.io/gorm"
+	"gorm.io/gorm/logger"
+)
+
+type book struct {
+	Model
+	Title string `json:"title"`
+	Pages int    `json:"pages"`
+}
+
+type tag struct {
+	Slug string `gorm:"primaryKey"`
+	Name string
+}
+
+type keyless struct {
+	Name string
+}
+
+func open(t *testing.T, models ...any) *gorm.DB {
+	t.Helper()
+	db, err := gorm.Open(sqlite.Open(filepath.Join(t.TempDir(), "test.sqlite")),
+		&gorm.Config{Logger: logger.Discard})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.AutoMigrate(models...); err != nil {
+		t.Fatal(err)
+	}
+	return db
+}
+
+func TestRepository(t *testing.T) {
+	ctx := context.Background()
+	repo, err := NewRepository[book](open(t, &book{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	b := &book{Title: "Go", Pages: 300}
+	if err := repo.Create(ctx, b); err != nil || b.ID != 1 {
+		t.Fatalf("create: id %d, %v", b.ID, err)
+	}
+	created := b.CreatedAt
+
+	// An update writes empty values too, and keeps the key and created_at
+	// whatever the object passed in says.
+	change := &book{Model: Model{ID: 42}, Title: "Go, 2nd edition"}
+	if err := repo.Update(ctx, "1", change); err != nil {
+		t.Fatal(err)
+	}
+	got, err := repo.Get(ctx, "1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Title != "Go, 2nd edition" || got.Pages != 0 || got.ID != 1 || !got.CreatedAt.Equal(created) {
+		t.Fatalf("after update: %+v", got)
+	}
+	if change.ID != 1 {
+		t.Fatalf("update left the object with id %d", change.ID)
+	}
+
+	if err := repo.Update(ctx, "9", &book{Title: "x"}); !errors.Is(err, gorf.ErrNotFound) {
+		t.Fatalf("updating what is not there: %v", err)
+	}
+	if _, err := repo.Get(ctx, "abc"); !errors.Is(err, gorf.ErrNotFound) {
+		t.Fatalf("an id that is no number: %v", err)
+	}
+	if err := repo.Delete(ctx, "1"); err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.Delete(ctx, "1"); !errors.Is(err, gorf.ErrNotFound) {
+		t.Fatalf("deleting twice: %v", err)
+	}
+}
+
+func TestListCountsBeforePaging(t *testing.T) {
+	ctx := context.Background()
+	repo := MustRepository[book](open(t, &book{}))
+	for _, title := range []string{"a", "b", "c"} {
+		if err := repo.Create(ctx, &book{Title: title, Pages: 10}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	items, total, err := repo.List(ctx, gorf.Query{
+		Limit: 2, Offset: 1,
+		Filters: []gorf.Filter{{Field: "Pages", Value: 10}},
+		Order:   []gorf.Order{{Field: "Title", Desc: true}},
+	})
+	if err != nil || total != 3 || len(items) != 2 || items[0].Title != "b" || items[1].Title != "a" {
+		t.Fatalf("got %d of %d: %+v, %v", len(items), total, items, err)
+	}
+	if _, _, err := repo.List(ctx, gorf.Query{Filters: []gorf.Filter{{Field: "Colour", Value: 1}}}); err == nil {
+		t.Fatal("a filter on a field the model does not have was accepted")
+	}
+}
+
+func TestStringKeys(t *testing.T) {
+	ctx := context.Background()
+	repo := MustRepository[tag](open(t, &tag{}))
+	if err := repo.Create(ctx, &tag{Slug: "go", Name: "Go"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.Update(ctx, "go", &tag{Slug: "rust", Name: "Golang"}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := repo.Get(ctx, "go")
+	if err != nil || got.Name != "Golang" {
+		t.Fatalf("got %+v, %v", got, err)
+	}
+}
+
+func TestModelNeedsAKey(t *testing.T) {
+	if _, err := NewRepository[keyless](open(t)); err == nil {
+		t.Fatal("a model with no primary key was accepted")
+	}
+}
