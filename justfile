@@ -62,11 +62,15 @@ install:
 
 # Run a command of the example's, e.g. `just manage createsuperuser you@example.com`.
 manage *args:
-    cd examples/todo && go run . {{args}}
+    cd examples/todo_simple && go run . {{args}}
 
 # Run the example project.
 example:
-    go run ./examples/todo
+    go run ./examples/todo_simple
+
+# Run the second example, which uses the database directly.
+example-database:
+    go run ./examples/todo_database
 
 # Build the documentation site into site/ (needs Python).
 docs:

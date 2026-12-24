@@ -19,7 +19,7 @@
 # vendor/
 
 # Databases the examples make
-todo.sqlite
+/examples/*/*.sqlite
 
 # The documentation site, as built
 /site/

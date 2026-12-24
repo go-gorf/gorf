@@ -3,7 +3,7 @@
 This walks through a to-do API: one model with its REST resource, a
 serializer, users who sign in, an admin and a browsable API, kept in a
 SQLite file. The finished project is
-[examples/todo](https://github.com/go-gorf/gorf/tree/main/examples/todo);
+[examples/todo_simple](https://github.com/go-gorf/gorf/tree/main/examples/todo_simple);
 every listing on this page is read from it, and it is built and tested with
 gorf itself, so what you read here compiles.
 
@@ -24,7 +24,7 @@ An app is a Go package. Its model is a struct, and its tags say how clients
 see it.
 
 ```go title="todos/models.go"
---8<-- "examples/todo/todos/models.go"
+--8<-- "examples/todo_simple/todos/models.go"
 ```
 
 - `json` names the field in requests and replies.
@@ -38,7 +38,7 @@ see it.
 An app has a name, sets itself up, and registers its routes.
 
 ```go title="todos/app.go"
---8<-- "examples/todo/todos/app.go"
+--8<-- "examples/todo_simple/todos/app.go"
 ```
 
 `Routes` registers a `ViewSet`, which is the whole REST resource: anyone
@@ -52,7 +52,7 @@ and a rule about two fields at once. It is optional, and [ViewSets](viewsets.md#
 the whole of it.
 
 ```go title="todos/serializer.go"
---8<-- "examples/todo/todos/serializer.go:10:"
+--8<-- "examples/todo_simple/todos/serializer.go:10:"
 ```
 
 ## 4. The settings
@@ -62,7 +62,7 @@ What the project is made of is in `settings.go`, as it is in
 installed apps.
 
 ```go title="settings.go"
---8<-- "examples/todo/settings.go:12:"
+--8<-- "examples/todo_simple/settings.go:12:"
 ```
 
 Users are kept by the [`local`](auth.md#local-users) app, whose tokens
@@ -74,11 +74,11 @@ from the environment: [gorf does](apps.md#what-the-environment-decides).
 On a first run it also gives the project something to look at:
 
 ```go title="seed.go"
---8<-- "examples/todo/seed.go:11:"
+--8<-- "examples/todo_simple/seed.go:11:"
 ```
 
 ```go title="main.go"
---8<-- "examples/todo/main.go:28:"
+--8<-- "examples/todo_simple/main.go:28:"
 ```
 
 ## 5. Try it
@@ -139,3 +139,10 @@ Signed in there, you are signed in to the browsable API too.
 
 To let people sign in with Google, Auth0, Keycloak or Cognito instead,
 see [authentication](auth.md).
+
+## When this is not enough
+
+A ViewSet over a table goes a long way. For the query it does not do, a
+join, a report, a transaction, the database is there to use directly:
+[taking control](control.md) says how, with this same API as its
+example.

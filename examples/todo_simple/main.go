@@ -1,7 +1,7 @@
-// Command todo is gorf's example project: a to-do API with users who
+// Command todo_simple is gorf's example project: a to-do API with users who
 // sign in, an admin and a browsable API, kept in a SQLite file.
 //
-//	go run ./examples/todo
+//	go run ./examples/todo_simple
 //
 // Then open http://localhost:8080/api/todos in a browser, and
 // http://localhost:8080/admin for the admin.

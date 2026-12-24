@@ -6,6 +6,12 @@ query, and a developer who knows the database should never have to fight
 gorf to use it. So there is a way down at every level, and each one
 leaves the rest of gorf working:
 
+All of it is put to work in a second example,
+[examples/todo_database](https://github.com/go-gorf/gorf/tree/main/examples/todo_database):
+the to-do API of the [tutorial](tutorial.md) again, with tags, written
+with the database in hand. [The end of this page](#the-example) goes
+through it.
+
 | You want | Use |
 | --- | --- |
 | A ViewSet and the admin over a query of your own: a join, a preload, a condition | [`With`](#a-repository-over-your-own-query) on a GORM repository |
@@ -65,8 +71,8 @@ var perOwner []struct {
 err := todos.DB(ctx).Select("owner, count(*) AS open").
 	Where("done = ?", false).Group("owner").Scan(&perOwner).Error
 
-// A transaction
-err = todos.DB(ctx).Transaction(func(tx *gorm.DB) error {
+// A transaction over more than one model: from the database itself
+err = db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 	if err := tx.Where("done = ?", true).Delete(&Todo{}).Error; err != nil {
 		return err
 	}
@@ -77,7 +83,9 @@ err = todos.DB(ctx).Transaction(func(tx *gorm.DB) error {
 err = todos.DB(ctx).Raw("SELECT * FROM todos WHERE due < now()").Scan(&late).Error
 ```
 
-The database you opened in `main.go` is yours as well: gorf holds no lock
+`DB` is set to the repository's model, which is what makes a count or an
+aggregate one line. For work on several models at once, start from the
+database you opened in `main.go`. It is yours as well: gorf holds no lock
 on it and keeps nothing in memory about it, so what you write with GORM
 is what the repository reads next.
 
@@ -186,3 +194,36 @@ func (a *App) Routes(r *gorf.Router) {
 	})
 }
 ```
+
+## The example
+
+```bash
+go run ./examples/todo_database
+```
+
+The todos have tags, kept in a table of their own and tied to the todos
+through a third. Everything is in its `todos` package:
+
+| Route | How it is made |
+| --- | --- |
+| `/api/todos` | A ViewSet over `With(Preload("Tags"))`: each todo comes with its tags |
+| `/api/inbox` | A ViewSet over one more scope, `Where("done = ?", false)`, to read only |
+| `DELETE /api/todos/{id}` | A wrapped repository: the todo and its links to tags go in one transaction |
+| `/api/summary` | A plain handler with `DB`: aggregates, and a join with a group |
+| `PUT /api/todos/{id}/tags` | A plain handler: a transaction over three tables |
+| `POST /api/todos/clear-done` | A plain handler: raw SQL and a delete by condition, together |
+
+```go title="todos/app.go"
+--8<-- "examples/todo_database/todos/app.go:25:48"
+```
+
+```go title="todos/clearing.go"
+--8<-- "examples/todo_database/todos/clearing.go:10:"
+```
+
+```go title="todos/handlers.go"
+--8<-- "examples/todo_database/todos/handlers.go:21:54"
+```
+
+The admin and the browsable API serve the shaped repositories as they
+serve any other.

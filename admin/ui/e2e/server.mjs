@@ -24,7 +24,7 @@ function must(command, args, options) {
 
 rmSync(run, { recursive: true, force: true });
 mkdirSync(run, { recursive: true });
-must("go", ["build", "-o", program, "./examples/todo"], { cwd: repository });
+must("go", ["build", "-o", program, "./examples/todo_simple"], { cwd: repository });
 
 // A password nobody chose, for a database that lives as long as the run.
 const password = randomBytes(18).toString("base64url");

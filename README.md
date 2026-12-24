@@ -228,13 +228,17 @@ different.
 The guide is at https://go-gorf.github.io/gorf/ and the API reference at
 [pkg.go.dev](https://pkg.go.dev/github.com/go-gorf/gorf).
 
-A small project to read is in [examples/todo](examples/todo), and
+There are two examples. [examples/todo_database](examples/todo_database)
+is the same API for those who want the database in hand: joins,
+preloads, transactions and raw SQL with GORM,
+[beside gorf's stores](https://go-gorf.github.io/gorf/control/).
+A small project to read is in [examples/todo_simple](examples/todo_simple), and
 the [tutorial](https://go-gorf.github.io/gorf/tutorial/) walks through it:
 a model and its REST resource, a serializer, users who sign in, an admin,
 a browsable API and seed data, kept in a SQLite file.
 
 ```bash
-go run ./examples/todo
+go run ./examples/todo_simple
 ```
 
 ## Contributing

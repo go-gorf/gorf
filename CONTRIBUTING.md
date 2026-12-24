@@ -38,8 +38,8 @@ the tests with the race detector. `just test` runs the tests alone.
 ## Documentation
 
 The guide is in `docs/`, built with [Zensical](https://zensical.org), which reads `mkdocs.yml`. Code in the guide is read from
-`examples/todo`, which is built and tested, so change the example and the
-guide follows. `just docs-serve` shows the site while you write.
+`examples/todo_simple` and `examples/todo_database`, which are built and
+tested, so change the example and the guide follows. `just docs-serve` shows the site while you write.
 
 ## The admin's pages
 

@@ -13,7 +13,7 @@ A `ViewSet[T]` serves the model `T` as a REST resource. Registered at
 | `DELETE /todos/:id` | Delete | `gorf.ActionDelete` |
 
 ```go
---8<-- "examples/todo/todos/app.go:36:45"
+--8<-- "examples/todo_simple/todos/app.go:36:45"
 ```
 
 Fields are always named by their JSON names. A name the model does not
@@ -44,7 +44,7 @@ For the rest there is `gorf.Serializer`, which a ViewSet takes when it
 needs one:
 
 ```go title="todos/serializer.go"
---8<-- "examples/todo/todos/serializer.go:10:"
+--8<-- "examples/todo_simple/todos/serializer.go:10:"
 ```
 
 | `gorf.Serializer` | Django REST framework | |

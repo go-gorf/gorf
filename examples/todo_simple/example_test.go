@@ -13,7 +13,7 @@ import (
 	"github.com/go-gorf/gorf"
 	"github.com/go-gorf/gorf/auth"
 	"github.com/go-gorf/gorf/auth/local"
-	"github.com/go-gorf/gorf/examples/todo/todos"
+	"github.com/go-gorf/gorf/examples/todo_simple/todos"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
 )

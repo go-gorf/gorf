@@ -5,7 +5,7 @@ import (
 	"github.com/go-gorf/gorf/admin"
 	"github.com/go-gorf/gorf/auth"
 	"github.com/go-gorf/gorf/auth/local"
-	"github.com/go-gorf/gorf/examples/todo/todos"
+	"github.com/go-gorf/gorf/examples/todo_database/todos"
 	"gorm.io/gorm"
 )
 
@@ -27,17 +27,18 @@ func settings(db *gorm.DB) (gorf.Settings, *local.App, *todos.App, error) {
 		return gorf.Settings{}, nil, nil, err
 	}
 
-	// The admin manages the todos, the users and their groups. It comes
-	// with the browsable API: open /api/todos in a browser and you get a
-	// page to try the API on. Clients still get JSON.
+	// The admin manages the todos, their tags, the users and their
+	// groups. The todos' repository is one over a query of the app's own,
+	// and the admin takes it like any other.
 	site := admin.New(admin.Options{Title: "Todo admin", Login: users.Login})
-	admin.Register(site, todoApp.Repo, admin.ModelOptions{
+	admin.Register(site, todoApp.Todos, admin.ModelOptions{
 		ListFields: []string{"id", "title", "done", "priority", "created_at"},
 	})
+	admin.Register(site, todoApp.Tags)
 	users.Admin(site)
 
 	return gorf.Settings{
-		Title:          "Todo API",
+		Title:          "Todo API, with the database in hand",
 		Version:        "1.0.0",
 		Authenticators: []gorf.Authenticator{tokens},
 		// The installed apps, in the order they are set up.

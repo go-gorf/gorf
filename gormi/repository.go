@@ -76,7 +76,9 @@ func MustRepository[T any](db *gorm.DB) *Repository[T] {
 // DB returns the GORM database the repository keeps its objects in, for
 // whatever the repository does not do itself: a join, a report, a
 // transaction, raw SQL. It is set to the model and carries the
-// repository's scopes, so it starts where the repository's own queries do:
+// repository's scopes, so it starts where the repository's own queries do.
+// For work on several models at once, start from the *gorm.DB the
+// repository was made with, which is set to none.
 //
 //	var late []Todo
 //	err := todos.DB(ctx).Where("due < ?", time.Now()).Order("due").Find(&late).Error

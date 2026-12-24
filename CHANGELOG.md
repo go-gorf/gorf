@@ -14,6 +14,10 @@ Notable changes to gorf. The format follows
   `Key(id)` and `Item(obj)`, and turns the SDK's items into `Objects`,
   so a query on an index of your own runs beside it. The guide has a
   page for it, "Taking control".
+- A second example, `examples/todo_database`, is the to-do API written
+  with those: todos with tags, an inbox over a query of its own, a
+  report, and transactions. The first example is now
+  `examples/todo_simple`.
 - One sign-in for gorf's pages, as in Django REST framework: whoever is
   signed in to the admin is signed in to the browsable API, and a plain
   link to the API knows them too. The pages keep the token in a cookie,

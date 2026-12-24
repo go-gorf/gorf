@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"github.com/go-gorf/gorf"
-	"github.com/go-gorf/gorf/examples/todo/todos"
+	"github.com/go-gorf/gorf/examples/todo_simple/todos"
 )
 
 // seed gives a new project something to look at: a few todos. It does
