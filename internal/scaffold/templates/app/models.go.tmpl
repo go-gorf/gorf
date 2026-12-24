@@ -1,0 +1,13 @@
+// Package {{.Package}} is a gorf app.
+package {{.Package}}
+
+import "github.com/go-gorf/gorf/gormi"
+
+// {{.Model}} is the app's model. Its tags say how clients see it: `json`
+// names a field, `binding` validates it, and gormi.Model gives it an id
+// and times that clients cannot set.
+type {{.Model}} struct {
+	gormi.Model
+	Title string `json:"title" binding:"required,max=200"`
+	Body  string `json:"body"`
+}

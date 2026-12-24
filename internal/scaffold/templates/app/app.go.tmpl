@@ -1,0 +1,36 @@
+package {{.Package}}
+
+import (
+	"github.com/go-gorf/gorf"
+	"github.com/go-gorf/gorf/gormi"
+	"gorm.io/gorm"
+)
+
+// App is the {{.Package}} app.
+type App struct {
+	db *gorm.DB
+}
+
+// New returns the app, keeping its data in db.
+func New(db *gorm.DB) *App {
+	return &App{db: db}
+}
+
+// Name implements gorf.App.
+func (a *App) Name() string { return "{{.Package}}" }
+
+// Setup creates or updates the app's tables.
+func (a *App) Setup(*gorf.Project) error {
+	return a.db.AutoMigrate(&{{.Model}}{})
+}
+
+// Routes serves the app's resources.
+func (a *App) Routes(r *gorf.Router) {
+	resource := &gorf.ViewSet[{{.Model}}]{
+		Repo:         gormi.MustRepository[{{.Model}}](a.db),
+		SearchFields: []string{"title", "body"},
+		OrderFields:  []string{"title", "created_at"},
+		Ordering:     []string{"-created_at"},
+	}
+	resource.Register(r.Group("/api"), "/{{.Route}}")
+}

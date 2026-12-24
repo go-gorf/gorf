@@ -1,0 +1,39 @@
+// Command {{.Name}} is a gorf project.
+package main
+
+import (
+	"log"
+	"os"
+
+	"github.com/glebarez/sqlite"
+	"github.com/go-gorf/gorf"
+	"gorm.io/gorm"
+
+	"{{.Module}}/apps/{{.Package}}"
+)
+
+func main() {
+	db, err := gorm.Open(sqlite.Open("db.sqlite"), &gorm.Config{})
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	project, err := newProject(db)
+	if err != nil {
+		log.Fatal(err)
+	}
+	log.Fatal(project.Run())
+}
+
+// newProject puts the project together from its settings and its apps.
+// A new app is added to the list here.
+func newProject(db *gorm.DB) (*gorf.Project, error) {
+	settings := gorf.Settings{
+		Title:   "{{.Name}}",
+		Version: "0.1.0",
+		Addr:    os.Getenv("ADDR"), // ":8080" when empty
+	}
+	return gorf.New(settings,
+		{{.Package}}.New(db),
+	)
+}

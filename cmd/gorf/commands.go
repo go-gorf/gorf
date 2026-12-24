@@ -1,0 +1,106 @@
+package main
+
+import (
+	"fmt"
+	"os"
+	"os/exec"
+	"runtime/debug"
+
+	"github.com/go-gorf/gorf/internal/scaffold"
+	"github.com/spf13/cobra"
+)
+
+func newRoot() *cobra.Command {
+	root := &cobra.Command{
+		Use:           "gorf",
+		Short:         "Start and run gorf projects",
+		Version:       version(),
+		SilenceUsage:  true,
+		SilenceErrors: true,
+	}
+	root.AddCommand(newInit(), newApp(), newRun())
+	return root
+}
+
+// version is the module version this tool was installed at.
+func version() string {
+	if info, ok := debug.ReadBuildInfo(); ok && info.Main.Version != "" {
+		return info.Main.Version
+	}
+	return "(devel)"
+}
+
+func newInit() *cobra.Command {
+	var module string
+	var noTidy bool
+	cmd := &cobra.Command{
+		Use:   "init <name>",
+		Short: "Write a new project into a directory of that name",
+		Example: `  gorf init shop
+  gorf init shop --module github.com/acme/shop`,
+		Args: cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			root, err := scaffold.Project(".", args[0], module)
+			if err != nil {
+				return err
+			}
+			out := cmd.OutOrStdout()
+			fmt.Fprintf(out, "Wrote the project %s.\n", root)
+			if !noTidy {
+				fmt.Fprintln(out, "Fetching what it needs (go mod tidy)...")
+				if err := goCommand(cmd, root, "mod", "tidy"); err != nil {
+					return fmt.Errorf("the project is written, but go mod tidy failed in it: %w", err)
+				}
+			}
+			fmt.Fprintf(out, "\nTo run it:\n\n  cd %s\n  gorf run\n\nThen open http://localhost:8080/docs\n", root)
+			return nil
+		},
+	}
+	cmd.Flags().StringVar(&module, "module", "", "the project's Go module path (default: its name)")
+	cmd.Flags().BoolVar(&noTidy, "no-tidy", false, "do not run go mod tidy in the new project")
+	return cmd
+}
+
+func newApp() *cobra.Command {
+	var model string
+	cmd := &cobra.Command{
+		Use:   "app <name>",
+		Short: "Write a new app into a directory of that name",
+		Long: `Write a new app into a directory of that name, inside the current one.
+Run it from the project's apps directory.`,
+		Example: `  cd apps && gorf app orders
+  gorf app blog_posts --model Post`,
+		Args: cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			root, err := scaffold.App(".", args[0], model)
+			if err != nil {
+				return err
+			}
+			fmt.Fprintf(cmd.OutOrStdout(),
+				"Wrote the app %s.\nImport it in main.go and add %s.New(db) to the apps in newProject.\n", root, args[0])
+			return nil
+		},
+	}
+	cmd.Flags().StringVar(&model, "model", "", `the name of the app's model (default: made from the app's name, "notes" gives Note)`)
+	return cmd
+}
+
+func newRun() *cobra.Command {
+	return &cobra.Command{
+		Use:   "run [-- arguments for the project]",
+		Short: "Run the project in the current directory (go run .)",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return goCommand(cmd, ".", append([]string{"run", "."}, args...)...)
+		},
+	}
+}
+
+// goCommand runs the go tool in dir, showing what it prints as it prints it.
+func goCommand(cmd *cobra.Command, dir string, args ...string) error {
+	c := exec.CommandContext(cmd.Context(), "go", args...)
+	c.Dir = dir
+	c.Stdin = os.Stdin
+	c.Stdout = cmd.OutOrStdout()
+	c.Stderr = cmd.ErrOrStderr()
+	return c.Run()
+}
