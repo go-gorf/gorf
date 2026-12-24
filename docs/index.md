@@ -11,7 +11,7 @@ filtering, search, ordering and an OpenAPI document.
 ```
 
 ```go title="Its resource"
---8<-- "examples/todo/todos/app.go:35:"
+--8<-- "examples/todo/todos/app.go:35:53"
 ```
 
 ## What you get

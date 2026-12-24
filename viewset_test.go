@@ -425,3 +425,60 @@ func TestAReplacementKeepsWhatClientsCannotSee(t *testing.T) {
 		}
 	}
 }
+
+// A scope is what a request can see: here, the todos whose notes are the
+// user's own name. Nobody signed in sees everything.
+func TestScopeNarrowsWhatARequestSees(t *testing.T) {
+	a := newAPI(t, func(v *gorf.ViewSet[Todo]) {
+		v.Scope = func(c *gin.Context) ([]gorf.Filter, error) {
+			user, ok := gorf.CurrentUser(c)
+			switch {
+			case !ok:
+				return nil, nil
+			case user.ID() == "broken":
+				return []gorf.Filter{{Field: "colour", Value: 1}}, nil
+			case user.ID() == "refused":
+				return nil, gorf.Forbidden("not you")
+			}
+			return []gorf.Filter{{Field: "notes", Value: user.ID()}}, nil
+		}
+	})
+	a.add(`{"title":"a","notes":"tom"}`, `{"title":"b","notes":"ann"}`, `{"title":"c","notes":"tom","done":true}`)
+	tom := []string{"Authorization", "tom"}
+
+	if _, reply := a.do("GET", "/api/todos?ordering=title", "", tom...); titles(reply) != "a,c" || reply["count"] != 2.0 {
+		t.Fatalf("tom's list: %v", reply)
+	}
+	// The scope is added to what the request itself asks for.
+	if _, reply := a.do("GET", "/api/todos?done=true", "", tom...); titles(reply) != "c" {
+		t.Fatalf("tom's done todos: %v", reply)
+	}
+	if status, _ := a.do("GET", "/api/todos/1", "", tom...); status != http.StatusOK {
+		t.Fatalf("tom's own todo: got %d", status)
+	}
+	// Another's todo is not there for him, whatever he tries.
+	for _, try := range [][2]string{{"GET", ""}, {"PATCH", `{"title":"mine now"}`}, {"PUT", `{"title":"mine now"}`}, {"DELETE", ""}} {
+		if status, _ := a.do(try[0], "/api/todos/2", try[1], tom...); status != http.StatusNotFound {
+			t.Errorf("%s of ann's todo by tom: got %d", try[0], status)
+		}
+	}
+	if status, reply := a.do("GET", "/api/todos/2", ""); status != http.StatusOK || reply["title"] != "b" {
+		t.Fatalf("ann's todo was touched: %d %v", status, reply)
+	}
+	if status, _ := a.do("DELETE", "/api/todos/1", "", tom...); status != http.StatusNoContent {
+		t.Errorf("tom deleting his own: got %d", status)
+	}
+	if _, reply := a.do("GET", "/api/todos", ""); reply["count"] != 2.0 {
+		t.Errorf("unscoped, everything is seen: %v", reply)
+	}
+
+	// A scope that cannot be worked out answers for itself.
+	for _, path := range []string{"/api/todos", "/api/todos/2"} {
+		if status, _ := a.do("GET", path, "", "Authorization", "refused"); status != http.StatusForbidden {
+			t.Errorf("%s with a scope that refuses: got %d", path, status)
+		}
+		if status, _ := a.do("GET", path, "", "Authorization", "broken"); status != http.StatusInternalServerError {
+			t.Errorf("%s with a scope naming no field: got %d", path, status)
+		}
+	}
+}

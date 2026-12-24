@@ -221,8 +221,13 @@ different.
 ## Documentation
 
 The guide is at https://go-gorf.github.io/gorf/ and the API reference at
-[pkg.go.dev](https://pkg.go.dev/github.com/go-gorf/gorf). A complete project
-is in [examples/todo](examples/todo):
+[pkg.go.dev](https://pkg.go.dev/github.com/go-gorf/gorf).
+
+A project that uses most of gorf is in [examples/todo](examples/todo), and
+the [tutorial](https://go-gorf.github.io/gorf/tutorial/) walks through it:
+two apps, a serializer, groups and permissions on the API, each user's own
+lists, an admin, a browsable API, seed data, and SQLite or DynamoDB behind
+the same code.
 
 ```bash
 go run ./examples/todo

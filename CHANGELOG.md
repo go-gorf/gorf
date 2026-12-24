@@ -6,6 +6,14 @@ Notable changes to gorf. The format follows
 
 ## Unreleased
 
+- `ViewSet.Scope` narrows what a request can see, as `get_queryset` does
+  in Django REST framework: its filters are added to every list, and an
+  object outside them is not found.
+- The example shows most of gorf: a second app whose lists are for their
+  owners, model permissions from groups, a route that is no ViewSet,
+  settings of an app's own, seed data, sign-in at an outside provider,
+  and SQLite or DynamoDB behind the same apps. The tutorial walks
+  through it.
 - A project chooses its store: package `dynamo` keeps models in Amazon
   DynamoDB, beside `gormi` for GORM. It has ids of its own, fields held
   unique (`gorf:"unique"`), a helper that makes a table for DynamoDB

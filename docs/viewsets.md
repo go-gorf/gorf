@@ -93,6 +93,29 @@ A list is a page:
 A filter's value is read as the field's own type, so `?done=maybe` is a
 400. Ordering by a field that is not in `OrderFields` is a 400 too.
 
+## Scope
+
+`Permissions` say what a user may do; `Scope` says to which objects, as
+`get_queryset` does in Django REST framework. The filters it returns are
+added to every list, and an object that does not pass them is not found,
+whether it is read, changed or deleted:
+
+```go
+&gorf.ViewSet[List]{
+	Repo:        lists,
+	Permissions: []gorf.Permission{gorf.IsAuthenticated},
+	Scope: func(c *gin.Context) ([]gorf.Filter, error) {
+		user, _ := gorf.CurrentUser(c)
+		return []gorf.Filter{{Field: "owner", Value: user.ID()}}, nil
+	},
+}
+```
+
+Fields are named by their JSON names. A request it returns no filters for
+sees everything, which is how staff are let through; an error it returns
+is the answer. The [example](tutorial.md#4-a-second-app-with-permissions)
+uses it with model permissions.
+
 ## Fewer actions
 
 ```go
@@ -113,7 +136,8 @@ databases GORM has drivers for; `dynamo.NewRepository[T](client, table)` is
 one for DynamoDB. [Choosing a store](stores.md) compares them and says how
 to write another.
 
-A repository is also the place to change what a resource does. Wrap one to
+A repository is also the place to change what a resource does, whatever
+the store. Wrap one to
 scope a list to its owner, or to send an email when something is created:
 
 ```go
@@ -127,6 +151,13 @@ func (r announcing) Create(ctx context.Context, post *Post) error {
 	}
 	return announce(ctx, post)
 }
+```
+
+A wrapper has the five methods and no others. Over a store that says what
+it can do, pass that on, or the wrapper is taken for a SQL database:
+
+```go
+func (r announcing) Abilities() gorf.Abilities { return gorf.AbilitiesOf(r.Repository) }
 ```
 
 ## OpenAPI

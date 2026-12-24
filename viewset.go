@@ -53,6 +53,17 @@ type ViewSet[T any] struct {
 	// Ordering is the order of the list when the request asks for none,
 	// written like the ordering parameter.
 	Ordering []string
+	// Scope narrows what a request can see, as get_queryset does in
+	// Django REST framework: the filters it returns are added to the
+	// list, and an object that does not pass them is not found, whether
+	// it is read, changed or deleted. Fields are named by their JSON
+	// names. A request it returns no filters for sees everything.
+	//
+	//	Scope: func(c *gin.Context) ([]gorf.Filter, error) {
+	//		user, _ := gorf.CurrentUser(c)
+	//		return []gorf.Filter{{Field: "owner", Value: user.ID()}}, nil
+	//	},
+	Scope func(c *gin.Context) ([]Filter, error)
 	// Serializer says which fields are shown and taken, adds computed
 	// ones and checks an object as a whole. Without one, the model's
 	// struct tags say it all.
@@ -73,6 +84,8 @@ type Page[T any] struct {
 type resource[T any] struct {
 	repo        Repository[T]
 	abilities   Abilities
+	scope       func(*gin.Context) ([]Filter, error)
+	all         []fieldInfo // every field, for Scope
 	serializer  *Serializer[T]
 	computed    []string
 	permissions []Permission
@@ -167,6 +180,7 @@ func (v *ViewSet[T]) compile() (*resource[T], error) {
 		rs.maxPageSize = rs.pageSize
 	}
 
+	rs.scope, rs.all = v.Scope, fields
 	rs.abilities = AbilitiesOf(v.Repo)
 	if !rs.abilities.Search && len(v.SearchFields) > 0 {
 		return nil, errors.New("SearchFields is set, and the store cannot search")
@@ -232,6 +246,12 @@ func (rs *resource[T]) list(c *gin.Context) {
 		Fail(c, err)
 		return
 	}
+	scope, _, err := rs.scoped(c)
+	if err != nil {
+		Fail(c, err)
+		return
+	}
+	query.Filters = append(query.Filters, scope...)
 	found, err := rs.repo.List(c.Request.Context(), query)
 	if err != nil {
 		Fail(c, err)
@@ -334,8 +354,67 @@ func (rs *resource[T]) create(c *gin.Context) {
 	rs.reply(c, http.StatusCreated, obj)
 }
 
-func (rs *resource[T]) retrieve(c *gin.Context) {
+// scoped returns the filters Scope asks for, by the model's own field
+// names, and where each field is in the struct.
+func (rs *resource[T]) scoped(c *gin.Context) ([]Filter, [][]int, error) {
+	if rs.scope == nil {
+		return nil, nil, nil
+	}
+	asked, err := rs.scope(c)
+	if err != nil {
+		return nil, nil, err
+	}
+	filters, at := make([]Filter, len(asked)), make([][]int, len(asked))
+	for i, f := range asked {
+		field, ok := findField(rs.all, f.Field)
+		if !ok {
+			return nil, nil, fmt.Errorf("gorf: Scope names the field %q, which the model does not have", f.Field)
+		}
+		filters[i], at[i] = Filter{Field: field.name, Value: f.Value}, field.index
+	}
+	return filters, at, nil
+}
+
+// find returns the object with the request's id, if the request's scope
+// lets it be seen; otherwise it is not found.
+func (rs *resource[T]) find(c *gin.Context) (*T, error) {
 	obj, err := rs.repo.Get(c.Request.Context(), c.Param("id"))
+	if err != nil {
+		return nil, err
+	}
+	filters, at, err := rs.scoped(c)
+	if err != nil {
+		return nil, err
+	}
+	for i, f := range filters {
+		if !sameValue(reflect.ValueOf(obj).Elem().FieldByIndex(at[i]), f.Value) {
+			return nil, ErrNotFound
+		}
+	}
+	return obj, nil
+}
+
+// sameValue reports whether a field holds the value, comparing what a
+// pointer points to and numbers by what they are, not by their type.
+func sameValue(field reflect.Value, want any) bool {
+	for field.Kind() == reflect.Pointer {
+		if field.IsNil() {
+			return want == nil
+		}
+		field = field.Elem()
+	}
+	wanted := reflect.ValueOf(want)
+	for wanted.IsValid() && wanted.Kind() == reflect.Pointer && !wanted.IsNil() {
+		wanted = wanted.Elem()
+	}
+	if !wanted.IsValid() {
+		return false
+	}
+	return fmt.Sprint(field.Interface()) == fmt.Sprint(wanted.Interface())
+}
+
+func (rs *resource[T]) retrieve(c *gin.Context) {
+	obj, err := rs.find(c)
 	if err != nil {
 		Fail(c, err)
 		return
@@ -348,7 +427,7 @@ func (rs *resource[T]) retrieve(c *gin.Context) {
 func (rs *resource[T]) update(partial bool) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		ctx, id := c.Request.Context(), c.Param("id")
-		existing, err := rs.repo.Get(ctx, id)
+		existing, err := rs.find(c)
 		if err != nil {
 			Fail(c, err)
 			return
@@ -375,6 +454,12 @@ func (rs *resource[T]) update(partial bool) gin.HandlerFunc {
 }
 
 func (rs *resource[T]) remove(c *gin.Context) {
+	if rs.scope != nil {
+		if _, err := rs.find(c); err != nil {
+			Fail(c, err)
+			return
+		}
+	}
 	if err := rs.repo.Delete(c.Request.Context(), c.Param("id")); err != nil {
 		Fail(c, err)
 		return

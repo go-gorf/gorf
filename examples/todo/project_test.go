@@ -22,7 +22,11 @@ func TestTheExampleProject(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, users, err := newProject(db, config{
+	st, err := gormStores(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, users, err := newProject(st, config{
 		Secret: []byte("the-example's-test-secret-32-bytes!"),
 		APIKey: "key-for-the-script",
 	})

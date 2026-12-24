@@ -40,6 +40,7 @@ The names are Django's on purpose. There are also `gorf createuser`,
 | A `ModelSerializer` | The struct's own tags: `json` names a field, `binding:"required"` validates it, `gorf:"readonly"` keeps clients from setting it |
 | `Meta.fields`, `exclude`, `read_only_fields`, `write_only` | `Fields`, `Exclude`, `ReadOnly`, `WriteOnly` on a [`gorf.Serializer`](viewsets.md#serializers) |
 | `SerializerMethodField`, `validate()` | The serializer's `Computed` and `Validate` |
+| `get_queryset()` | [`Scope`](viewsets.md#scope) on a ViewSet |
 | `ModelViewSet` | `gorf.ViewSet[T]` |
 | The browsable API | The [`browse`](browse.md) app |
 | A router's `register` | `viewset.Register(r, "/todos")` |
