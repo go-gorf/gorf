@@ -65,8 +65,22 @@ func TestTheExampleProject(t *testing.T) {
 	if status, _ := do("POST", "/api/todos", `{"title":"Try gorf"}`); status != http.StatusUnauthorized {
 		t.Fatalf("creating without signing in: got %d", status)
 	}
-	if status, reply := do("POST", "/api/todos", `{"title":"Try gorf"}`, "Authorization", member); status != http.StatusCreated {
-		t.Fatalf("creating with a token: got %d %v", status, reply)
+	// The serializer: a todo belongs to whoever made it, whatever they
+	// send; whether it is overdue is worked out; and the most urgent must
+	// say why.
+	status, made := do("POST", "/api/todos", `{"title":"Try gorf","owner":"someone else","due":"2020-01-01T00:00:00Z"}`, "Authorization", member)
+	if status != http.StatusCreated || made["overdue"] != true || made["owner"] == "someone else" || made["owner"] == "" {
+		t.Fatalf("creating with a token: got %d %v", status, made)
+	}
+	if status, mine := do("GET", "/api/todos?owner="+made["owner"].(string), ""); status != http.StatusOK || mine["count"] != float64(1) {
+		t.Fatalf("the maker's todos: got %d %v", status, mine)
+	}
+	status, refused := do("POST", "/api/todos", `{"title":"Urgent","priority":5}`, "Authorization", member)
+	if fields, _ := refused["fields"].(map[string]any); status != http.StatusBadRequest || fields["notes"] == nil {
+		t.Fatalf("an urgent todo with no notes: got %d %v", status, refused)
+	}
+	if status, done := do("PATCH", "/api/todos/1", `{"done":true}`, "Authorization", member); status != http.StatusOK || done["overdue"] != false {
+		t.Fatalf("a todo that is done is not overdue: got %d %v", status, done)
 	}
 	if status, _ := do("POST", "/api/todos", `{"title":"From a script"}`, "X-API-Key", "key-for-the-script"); status != http.StatusCreated {
 		t.Fatalf("creating with the API key: got %d", status)

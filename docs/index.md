@@ -7,7 +7,7 @@ retrieve, update and delete, with validation, permissions, pagination,
 filtering, search, ordering and an OpenAPI document.
 
 ```go title="A model"
---8<-- "examples/todo/todos/models.go:9:"
+--8<-- "examples/todo/todos/models.go:13:"
 ```
 
 ```go title="Its resource"

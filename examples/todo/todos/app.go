@@ -36,10 +36,11 @@ func (a *App) Routes(r *gorf.Router) {
 	todos := &gorf.ViewSet[Todo]{
 		Repo:         a.Repo,
 		Permissions:  []gorf.Permission{gorf.IsAuthenticatedOrReadOnly},
-		FilterFields: []string{"done", "priority"},
+		FilterFields: []string{"done", "priority", "owner"},
 		SearchFields: []string{"title", "notes"},
 		OrderFields:  []string{"title", "priority", "created_at"},
 		Ordering:     []string{"-created_at"},
+		Serializer:   serializer(),
 	}
 	todos.Register(r.Group("/api"), "/todos")
 }

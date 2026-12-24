@@ -1,15 +1,21 @@
 // Package todos is a gorf app: a to-do list.
 package todos
 
-import "github.com/go-gorf/gorf/gormi"
+import (
+	"time"
+
+	"github.com/go-gorf/gorf/gormi"
+)
 
 // Todo is one thing to do. Its tags say how clients see it: the JSON
 // names, what is required, and, through gormi.Model, that the id and the
 // times are read-only.
 type Todo struct {
 	gormi.Model
-	Title    string `json:"title" binding:"required,max=200"`
-	Notes    string `json:"notes"`
-	Done     bool   `json:"done"`
-	Priority int    `json:"priority" binding:"min=0,max=5"`
+	Title    string     `json:"title" binding:"required,max=200"`
+	Notes    string     `json:"notes"`
+	Done     bool       `json:"done"`
+	Priority int        `json:"priority" binding:"min=0,max=5"`
+	Due      *time.Time `json:"due"`
+	Owner    string     `json:"owner"`
 }
