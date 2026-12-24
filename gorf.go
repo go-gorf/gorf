@@ -62,7 +62,14 @@ func New(settings Settings, apps ...App) (*Project, error) {
 
 	engine := gin.New()
 	engine.Use(gin.Logger(), gin.CustomRecovery(recovered))
-	engine.NoRoute(func(c *gin.Context) { Fail(c, NotFound("no such route")) })
+	fallbacks := &[]fallback{}
+	engine.NoRoute(func(c *gin.Context) {
+		if handler := fallbackFor(*fallbacks, c.Request.Method, c.Request.URL.Path); handler != nil {
+			handler(c)
+			return
+		}
+		Fail(c, NotFound("no such route"))
+	})
 	if len(settings.Authenticators) > 0 {
 		engine.Use(Authentication(settings.Authenticators...))
 	}
@@ -76,7 +83,7 @@ func New(settings Settings, apps ...App) (*Project, error) {
 	}
 	engine.GET("/health", health)
 
-	router := &Router{IRouter: engine, doc: p.doc}
+	router := &Router{IRouter: engine, doc: p.doc, fallbacks: fallbacks}
 	seen := map[string]bool{}
 	for _, app := range apps {
 		name := app.Name()

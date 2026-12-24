@@ -6,6 +6,14 @@ Notable changes to gorf. The format follows
 
 ## Unreleased
 
+- The admin sets and changes users' passwords: a user's page has a
+  Password field, kept only as a hash. A model of your own can take such
+  values with `admin.ModelOptions.Secrets`.
+- Changed: the admin's pages have addresses of their own, `/admin/todo/3`
+  in place of `/admin#/todo/3`. A model cannot be named `api` or `assets`.
+- Fixed: every click on a link in the admin loaded the whole page again.
+- `Router.Fallback` answers the GET requests under a path that no route
+  takes, for single-page apps.
 - Changed: the admin's list of models is always shown beside the page;
   the button that folded it away is gone. On a narrow screen the list is
   left out and the models are reached from the first page.

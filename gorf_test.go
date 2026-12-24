@@ -183,3 +183,47 @@ func TestJoinPath(t *testing.T) {
 		}
 	}
 }
+
+func TestAFallbackAnswersWhatNoRouteTakesUnderItsPath(t *testing.T) {
+	said := func(text string) gin.HandlerFunc {
+		return func(c *gin.Context) { c.String(http.StatusOK, text) }
+	}
+	pages := &BaseApp{Title: "pages", RoutesFunc: func(r *Router) {
+		site := r.Group("/site")
+		site.GET("/known", said("a route"))
+		site.Fallback(said("the site"))
+		site.Group("/inner").Undocumented().Fallback(said("the inner site"))
+	}}
+	p, err := New(Settings{}, pages)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		method, path string
+		status       int
+		body         string
+	}{
+		{"GET", "/site/known", http.StatusOK, "a route"},
+		{"GET", "/site", http.StatusOK, "the site"},
+		{"GET", "/site/any/page", http.StatusOK, "the site"},
+		{"GET", "/site/inner/page", http.StatusOK, "the inner site"},
+		// Only what is under the path, and only GET.
+		{"GET", "/sitemap", http.StatusNotFound, ""},
+		{"GET", "/elsewhere", http.StatusNotFound, ""},
+		{"POST", "/site/any/page", http.StatusNotFound, ""},
+	} {
+		w := call(t, p, c.method, c.path, "")
+		if w.Code != c.status || (c.body != "" && w.Body.String() != c.body) {
+			t.Errorf("%s %s: got %d %q, want %d %q", c.method, c.path, w.Code, w.Body.String(), c.status, c.body)
+		}
+	}
+}
+
+func TestAFallbackNeedsARouterOfAProject(t *testing.T) {
+	defer func() {
+		if recover() == nil {
+			t.Error("no panic")
+		}
+	}()
+	(&Router{}).Fallback(func(*gin.Context) {})
+}

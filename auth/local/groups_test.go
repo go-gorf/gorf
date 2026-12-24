@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -454,3 +455,54 @@ func TestAPasswordMustBeGiven(t *testing.T) {
 		}
 	}
 }
+
+func TestTheAdminSetsAUsersPassword(t *testing.T) {
+	p, users, _ := site(t, admin.Options{})
+	ctx := t.Context()
+	if _, err := users.Manage(ctx, []string{"createsuperuser", "root@example.com"}, strings.NewReader("correct horse\n"), &bytes.Buffer{}); err != nil {
+		t.Fatal(err)
+	}
+	root := login(t, users, "root@example.com")
+
+	// A user made in the admin has no password and cannot sign in.
+	status, made := call(p, "POST", "/admin/api/user", `{"email":"new@example.com","staff":true,"active":true}`, root)
+	if status != http.StatusCreated {
+		t.Fatalf("create: %d %v", status, made)
+	}
+	if _, err := users.Login(ctx, "new@example.com", ""); err == nil {
+		t.Fatal("a user with no password signed in")
+	}
+	path := "/admin/api/user/" + toID(made["id"]) + "/password"
+
+	if status, reply := call(p, "PUT", path, `{"value":"short"}`, root); status != http.StatusBadRequest {
+		t.Fatalf("a short password: %d %v", status, reply)
+	}
+	if status, _ := call(p, "PUT", path, `{"value":"battery staple"}`, root); status != http.StatusNoContent {
+		t.Fatalf("set: %d", status)
+	}
+	if _, err := users.Login(ctx, "new@example.com", "battery staple"); err != nil {
+		t.Fatalf("the new password does not sign in: %v", err)
+	}
+
+	// It is never part of what the admin shows.
+	_, shown := call(p, "GET", "/admin/api/user/"+toID(made["id"]), "", root)
+	for key := range shown {
+		if strings.Contains(key, "password") {
+			t.Errorf("the user's page shows %q", key)
+		}
+	}
+
+	// Staff without change_user set nobody's password.
+	staff, err := users.Login(ctx, "new@example.com", "battery staple")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if status, _ := call(p, "PUT", "/admin/api/user/1/password", `{"value":"another one!"}`, staff); status != http.StatusForbidden {
+		t.Errorf("staff without the permission: %d", status)
+	}
+	if _, err := users.Login(ctx, "root@example.com", "correct horse"); err != nil {
+		t.Errorf("root's password was changed: %v", err)
+	}
+}
+
+func toID(v any) string { return strconv.Itoa(int(v.(float64))) }

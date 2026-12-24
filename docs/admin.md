@@ -23,7 +23,10 @@ admin.Register(site, orderRepo, admin.ModelOptions{
 project, err := gorf.New(settings, users, catalogue, orders, site)
 ```
 
-The pages are at `/admin`.
+The pages are at `/admin`, and each has an address of its own, as in
+Django: `/admin/todo` is the list of todos, `/admin/todo/3` is one of
+them, and `/admin/todo/new` adds one. Moving between them loads no page:
+the site is a single page that follows its own links.
 
 - **Across the top** are the site's title, who is signed in and Log out;
   under it, the way back: Home › Todo › 3.
@@ -132,9 +135,30 @@ Whoever may change users may make one a superuser, themselves included,
 just as in Django: give `change_user` and `change_group` only to people
 you would trust with everything.
 
-The admin sets no password. A user added there signs in after
-[`gorf changepassword`](cli.md#gorf-changepassword), or through an outside
-provider.
+A user's page also has a Password field. Type one when adding a user, or
+a new one to change it; left empty, the password stays as it is. It is
+kept as a hash, so it is never shown and cannot be read back. Whoever
+holds `change_user` may set anyone's password. From the command line it
+is [`gorf changepassword`](cli.md#gorf-changepassword).
+
+A password is a *secret* of the user model: something a form takes and
+never shows, which is not a field of the model. A model of your own can
+have them too:
+
+```go
+admin.Register(site, doorRepo, admin.ModelOptions{
+	Secrets: []admin.Secret{{
+		Name: "pin",
+		Help: "Four digits.",
+		Set: func(ctx context.Context, id, value string) error {
+			return doors.SetPIN(ctx, id, value) // gorf.Invalid is shown beside the field
+		},
+	}},
+})
+```
+
+`Set` is called once the object itself is saved, and only if something was
+typed.
 
 ## Switching it off
 
@@ -176,6 +200,7 @@ project's OpenAPI document.
 | `PageSize` | Objects on a page of the list; 25 unless set |
 | `Permission` | The model's name in permissions; its name in lower case unless set |
 | `Choices` | A fixed set of values for a field: boxes to tick for a list, a menu for a text |
+| `Secrets` | Values the form takes and never shows, such as a [password](#groups-and-permissions) |
 
 ## Working on the pages
 

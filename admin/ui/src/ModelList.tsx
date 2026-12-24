@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { api, ApiError } from "./api";
 import { idOf, label, plural, show } from "./format";
-import { go, href } from "./router";
+import { go, href, navigate } from "./router";
 import type { Field, Model, Page, Row } from "./types";
 
 interface Props {
@@ -300,7 +300,7 @@ interface RowProps {
 function ListRow({ model, columns, row, chosen, onChoose }: RowProps) {
   const target = href(model.slug, idOf(model, row));
   return (
-    <tr onClick={() => (location.hash = target)} className={chosen ? "chosen" : undefined}>
+    <tr onClick={() => navigate(target)} className={chosen ? "chosen" : undefined}>
       {chosen !== undefined && (
         <td className="tick" onClick={(e) => e.stopPropagation()}>
           <input

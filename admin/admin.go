@@ -16,6 +16,7 @@ import (
 	"fmt"
 	"net/http"
 	"reflect"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -75,10 +76,18 @@ type model struct {
 	// Both are worked out for each request.
 	Choices map[string][]string `json:"choices,omitempty"`
 	Can     *can                `json:"can,omitempty"`
+	// Secrets are what the form takes and never shows.
+	Secrets []secret `json:"secrets,omitempty"`
 
 	perm    string
 	choices map[string]Choices
 	mount   func(r *gorf.Router, permissions []gorf.Permission)
+}
+
+// secret describes a Secret to the pages.
+type secret struct {
+	Name string `json:"name"`
+	Help string `json:"help,omitempty"`
 }
 
 // can says which of a model's actions a user is allowed.
@@ -144,6 +153,23 @@ type ModelOptions struct {
 	// that is a list is then drawn as boxes to tick, and any other as a
 	// menu. The values are asked for each time the pages are opened.
 	Choices map[string]Choices
+	// Secrets are values the model's form takes and never shows, such as
+	// a password. They are not fields of the model.
+	Secrets []Secret
+}
+
+// Secret is a value a form takes and never shows: a password, a key. It
+// is not a field of the model, so it is never listed, read or searched.
+// What is typed is handed to Set, once the object itself is saved; a
+// secret left empty is left as it was.
+type Secret struct {
+	// Name is the secret's name on the form and in the API: "password".
+	Name string
+	// Help is said under the field.
+	Help string
+	// Set stores value for the object with that ID. An error made with
+	// gorf.Invalid is shown beside the field.
+	Set func(ctx context.Context, id string, value string) error
 }
 
 // Register adds a model to the site. It panics if the model is registered
@@ -163,6 +189,9 @@ func Register[T any](site *Site, repo gorf.Repository[T], options ...ModelOption
 	slug := slugOf(opts.Name)
 	if slug == "" {
 		panic("admin: a model needs a name")
+	}
+	if slices.Contains(reserved, slug) {
+		panic(fmt.Sprintf("admin: a model cannot be named %q: the site's own addresses use that name", opts.Name))
 	}
 	for _, m := range site.models {
 		if m.Slug == slug {
@@ -200,6 +229,16 @@ func Register[T any](site *Site, repo gorf.Repository[T], options ...ModelOption
 			panic(fmt.Sprintf("admin: model %q: Choices names %q, which it does not have", opts.Name, name))
 		}
 	}
+	var secrets []secret
+	for _, s := range opts.Secrets {
+		if s.Name == "" || s.Set == nil || s.Name != slugOf(s.Name) {
+			panic(fmt.Sprintf("admin: model %q: a secret needs a plain name and a Set", opts.Name))
+		}
+		if hasField(fields, s.Name) {
+			panic(fmt.Sprintf("admin: model %q: the secret %q is also a field", opts.Name, s.Name))
+		}
+		secrets = append(secrets, secret{Name: s.Name, Help: s.Help})
+	}
 	for _, name := range opts.ListFields {
 		if !hasField(fields, name) {
 			panic(fmt.Sprintf("admin: model %q: ListFields names %q, which it does not have", opts.Name, name))
@@ -214,6 +253,7 @@ func Register[T any](site *Site, repo gorf.Repository[T], options ...ModelOption
 		Sortable: sortable,
 		Filters:  filters,
 		List:     opts.ListFields,
+		Secrets:  secrets,
 		perm:     opts.Permission,
 		choices:  opts.Choices,
 		mount: func(r *gorf.Router, permissions []gorf.Permission) {
@@ -226,8 +266,40 @@ func Register[T any](site *Site, repo gorf.Repository[T], options ...ModelOption
 				OrderFields:  sortable,
 				FilterFields: filters,
 			}).Register(r, "/"+slug)
+			// A secret is set by whoever may change the object.
+			guard := gorf.Require(gorf.ActionUpdate, append(permissions[:len(permissions):len(permissions)], modelPermission(opts.Permission))...)
+			for _, s := range opts.Secrets {
+				r.PUT("/"+slug+"/:id/"+s.Name, guard, setSecret(repo, s))
+			}
 		},
 	})
+}
+
+// setSecret handles PUT /<model>/:id/<secret> with {"value": "..."}.
+func setSecret[T any](repo gorf.Repository[T], s Secret) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		var body struct {
+			Value string `json:"value"`
+		}
+		if err := c.ShouldBindJSON(&body); err != nil {
+			gorf.Fail(c, gorf.BadRequest("the body must be JSON: {\"value\": \"...\"}"))
+			return
+		}
+		if body.Value == "" {
+			gorf.Fail(c, gorf.Invalid(map[string]string{s.Name: "is required"}))
+			return
+		}
+		// The object has to be there: Set is not asked about one that is not.
+		if _, err := repo.Get(c.Request.Context(), c.Param("id")); err != nil {
+			gorf.Fail(c, err)
+			return
+		}
+		if err := s.Set(c.Request.Context(), c.Param("id"), body.Value); err != nil {
+			gorf.Fail(c, err)
+			return
+		}
+		c.Status(http.StatusNoContent)
+	}
 }
 
 // modelPermission asks a user who holds named permissions for the one the

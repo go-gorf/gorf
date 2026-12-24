@@ -54,21 +54,60 @@ type Router struct {
 	gin.IRouter
 	base string
 	doc  *document
+	// fallbacks is the project's list, shared by every router made from
+	// its first one.
+	fallbacks *[]fallback
+}
+
+// fallback answers the GET requests under base that no route takes.
+type fallback struct {
+	base    string
+	handler gin.HandlerFunc
+}
+
+// Fallback has handler answer every GET request under this router's path
+// that no route takes. It is for an app whose pages find their own way
+// from the address, as a single-page app does: the server gives the same
+// page for each of them. Where two apply, the longer path is asked.
+func (r *Router) Fallback(handler gin.HandlerFunc) {
+	if r.fallbacks == nil {
+		panic("gorf: this router was not made by a project")
+	}
+	*r.fallbacks = append(*r.fallbacks, fallback{base: joinPath(r.base, ""), handler: handler})
+}
+
+// fallbackFor finds the fallback for a request, if one applies.
+func fallbackFor(fallbacks []fallback, method, path string) gin.HandlerFunc {
+	if method != "GET" {
+		return nil
+	}
+	var found *fallback
+	for i, f := range fallbacks {
+		under := f.base == "/" || path == f.base || strings.HasPrefix(path, f.base+"/")
+		if under && (found == nil || len(f.base) > len(found.base)) {
+			found = &fallbacks[i]
+		}
+	}
+	if found == nil {
+		return nil
+	}
+	return found.handler
 }
 
 // Group returns a router for the routes under path.
 func (r *Router) Group(path string, handlers ...gin.HandlerFunc) *Router {
 	return &Router{
-		IRouter: r.IRouter.Group(path, handlers...),
-		base:    joinPath(r.base, path),
-		doc:     r.doc,
+		IRouter:   r.IRouter.Group(path, handlers...),
+		base:      joinPath(r.base, path),
+		doc:       r.doc,
+		fallbacks: r.fallbacks,
 	}
 }
 
 // Undocumented returns the same router with its resources left out of the
 // project's OpenAPI document, for routes that are not part of the public API.
 func (r *Router) Undocumented() *Router {
-	return &Router{IRouter: r.IRouter, base: r.base}
+	return &Router{IRouter: r.IRouter, base: r.base, fallbacks: r.fallbacks}
 }
 
 // joinPath joins two route paths with exactly one slash between them.

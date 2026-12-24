@@ -9,16 +9,16 @@ test("the three Save buttons go where they say", async ({ page }) => {
   const first = unique("First");
   const second = unique("Second");
 
-  await page.goto("/admin#/todo/new");
+  await page.goto("/admin/todo/new");
   await page.getByLabel("Title").fill(first);
   await page.getByRole("button", { name: "Save and add another" }).click();
   await expect(page.getByRole("status")).toContainText("was added");
-  await expect(page).toHaveURL(/#\/todo\/new$/);
+  await expect(page).toHaveURL(/\/admin\/todo\/new$/);
   await expect(page.getByLabel("Title")).toHaveValue("");
 
   await page.getByLabel("Title").fill(second);
   await page.getByRole("button", { name: "Save and continue editing" }).click();
-  await expect(page).toHaveURL(/#\/todo\/\d+$/);
+  await expect(page).toHaveURL(/\/admin\/todo\/\d+$/);
   await expect(page.getByRole("heading", { name: "Change todo" })).toBeVisible();
 
   await page.getByLabel("Title").fill(second + ", changed");
@@ -31,20 +31,20 @@ test("the three Save buttons go where they say", async ({ page }) => {
 });
 
 test("a form says which field is wrong", async ({ page }) => {
-  await page.goto("/admin#/todo/new");
+  await page.goto("/admin/todo/new");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText("is required")).toBeVisible();
-  await expect(page).toHaveURL(/#\/todo\/new$/);
+  await expect(page).toHaveURL(/\/admin\/todo\/new$/);
 });
 
 test("a time set with the picker is kept", async ({ page }) => {
-  await page.goto("/admin#/todo/new");
+  await page.goto("/admin/todo/new");
   await page.getByLabel("Title").fill(unique("Due"));
   await page.getByRole("button", { name: "Now", exact: true }).click();
   const picked = await page.locator("#field-due").inputValue();
   expect(picked).not.toBe("");
   await page.getByRole("button", { name: "Save and continue editing" }).click();
-  await expect(page).toHaveURL(/#\/todo\/\d+$/);
+  await expect(page).toHaveURL(/\/admin\/todo\/\d+$/);
   await expect(page.locator("#field-due")).toHaveValue(picked);
 });
 

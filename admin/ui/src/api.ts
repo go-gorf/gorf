@@ -65,4 +65,7 @@ export const api = {
   create: (slug: string, body: Row) => request<Row>("POST", `/${slug}`, body),
   update: (slug: string, id: string, body: Row) => request<Row>("PUT", item(slug, id), body),
   remove: (slug: string, id: string) => request<null>("DELETE", item(slug, id)),
+  /** Sets something a form takes and never shows: a password. */
+  secret: (slug: string, id: string, name: string, value: string) =>
+    request<null>("PUT", `${item(slug, id)}/${name}`, { value }),
 };

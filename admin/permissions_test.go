@@ -160,3 +160,86 @@ func TestChoicesMustNameAFieldTheModelHas(t *testing.T) {
 	}()
 	tickets(t, admin.ModelOptions{Choices: map[string]admin.Choices{"colour": nil}})
 }
+
+func TestASecretIsSetByWhoeverMayChangeTheObject(t *testing.T) {
+	set := map[string]string{}
+	p, _ := tickets(t, admin.ModelOptions{Secrets: []admin.Secret{{
+		Name: "pin",
+		Help: "Four digits.",
+		Set: func(_ context.Context, id, value string) error {
+			if len(value) != 4 {
+				return gorf.Invalid(map[string]string{"pin": "must be four digits"})
+			}
+			set[id] = value
+			return nil
+		},
+	}}})
+	as := func(perms, method, path, body string) (int, map[string]any) {
+		req := newRequest(method, path, body)
+		req.Header.Set("X-Perms", perms)
+		return send(p, req)
+	}
+	all := "view_ticket,add_ticket,change_ticket"
+	if status, _ := as(all, "POST", "/admin/api/ticket", `{"title":"Door"}`); status != http.StatusCreated {
+		t.Fatalf("create: %d", status)
+	}
+
+	// The pages are told of the secret, and never given a value for it.
+	_, index := as(all, "GET", "/admin/api", "")
+	ticket := index["models"].([]any)[0].(map[string]any)
+	secrets, _ := json.Marshal(ticket["secrets"])
+	if string(secrets) != `[{"help":"Four digits.","name":"pin"}]` {
+		t.Errorf("secrets: %s", secrets)
+	}
+	if _, got := as(all, "GET", "/admin/api/ticket/1", ""); got["pin"] != nil {
+		t.Errorf("a secret was shown: %v", got)
+	}
+
+	for _, c := range []struct {
+		name, perms, path, body string
+		want                    int
+	}{
+		{"without change_ticket", "view_ticket,add_ticket", "/admin/api/ticket/1/pin", `{"value":"1234"}`, http.StatusForbidden},
+		{"an object that is not there", all, "/admin/api/ticket/9/pin", `{"value":"1234"}`, http.StatusNotFound},
+		{"nothing typed", all, "/admin/api/ticket/1/pin", `{"value":""}`, http.StatusBadRequest},
+		{"not JSON", all, "/admin/api/ticket/1/pin", `1234`, http.StatusBadRequest},
+		{"a value Set refuses", all, "/admin/api/ticket/1/pin", `{"value":"12"}`, http.StatusBadRequest},
+	} {
+		if status, _ := as(c.perms, "PUT", c.path, c.body); status != c.want {
+			t.Errorf("%s: got %d, want %d", c.name, status, c.want)
+		}
+	}
+	if len(set) != 0 {
+		t.Fatalf("a refused request set a secret: %v", set)
+	}
+	_, refused := as(all, "PUT", "/admin/api/ticket/1/pin", `{"value":"12"}`)
+	if fields, _ := refused["fields"].(map[string]any); fields["pin"] != "must be four digits" {
+		t.Errorf("the reason is not beside the field: %v", refused)
+	}
+
+	if status, _ := as(all, "PUT", "/admin/api/ticket/1/pin", `{"value":"1234"}`); status != http.StatusNoContent {
+		t.Fatalf("set: %d", status)
+	}
+	if set["1"] != "1234" {
+		t.Errorf("Set was given %v", set)
+	}
+}
+
+func TestASecretThatCannotWorkPanicsAtStartup(t *testing.T) {
+	set := func(context.Context, string, string) error { return nil }
+	for name, s := range map[string]admin.Secret{
+		"no name":         {Set: set},
+		"no Set":          {Name: "pin"},
+		"a field's name":  {Name: "title", Set: set},
+		"not a plain one": {Name: "My Pin", Set: set},
+	} {
+		func() {
+			defer func() {
+				if recover() == nil {
+					t.Errorf("%s: no panic", name)
+				}
+			}()
+			tickets(t, admin.ModelOptions{Secrets: []admin.Secret{s}})
+		}()
+	}
+}

@@ -19,6 +19,8 @@ export interface Model {
   /** The yes-or-no fields a list can be narrowed by. */
   filters?: string[];
   list: string[];
+  /** What the form takes and never shows, such as a password. */
+  secrets?: { name: string; help?: string }[];
   /** The values a field can be given, for fields with a fixed set. */
   choices?: Record<string, string[]>;
   /** What this user may do with the model. */

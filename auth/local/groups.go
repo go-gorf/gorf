@@ -18,6 +18,12 @@ func (a *App) Admin(site *admin.Site) {
 	admin.Register(site, a.Repo, admin.ModelOptions{
 		ListFields: []string{"id", "email", "name", "staff", "superuser", "active"},
 		Choices:    map[string]admin.Choices{"groups": a.groupNames, "permissions": perms},
+		// A password is typed into the form and kept only as a hash.
+		Secrets: []admin.Secret{{
+			Name: "password",
+			Help: "At least 8 characters. It is kept as a hash and cannot be read back.",
+			Set:  a.setPasswordOf,
+		}},
 	})
 	admin.Register(site, a.Groups, admin.ModelOptions{
 		ListFields: []string{"id", "name"},

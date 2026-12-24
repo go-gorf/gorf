@@ -87,6 +87,10 @@ export function ModelForm({ model, id, say, onSessionEnded }: Props) {
   const mayDelete = model.can?.delete !== false;
   const [draft, setDraft] = useState<Draft>(() => draftOf(editable, {}, choices));
   const [problems, setProblems] = useState<Record<string, string>>({});
+  // What is typed into the fields that are never shown again.
+  const secrets = model.secrets ?? [];
+  const [typed, setTyped] = useState<Record<string, string>>({});
+  useEffect(() => setTyped({}), [model, id]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -132,6 +136,25 @@ export function ModelForm({ model, id, say, onSessionEnded }: Props) {
     setBusy(true);
     try {
       const saved = id === null ? await api.create(model.slug, body) : await api.update(model.slug, id, body);
+      // The secrets go after the object, which has to be there first.
+      const savedId = id ?? idOf(model, saved);
+      for (const secret of secrets) {
+        const value = typed[secret.name] ?? "";
+        if (value === "") continue;
+        try {
+          await api.secret(model.slug, savedId, secret.name, value);
+        } catch (err) {
+          if (err instanceof ApiError && err.status === 401) return onSessionEnded();
+          const why = err instanceof ApiError ? (err.fields[secret.name] ?? err.message) : "something went wrong";
+          setBusy(false);
+          if (err instanceof ApiError) setProblems(err.fields);
+          say(`The ${name} was ${id === null ? "added" : "changed"}, but its ${label(secret.name).toLowerCase()} was not set: it ${why}.`);
+          if (id === null) return go(model.slug, savedId);
+          setRow(saved);
+          return;
+        }
+      }
+      setTyped({});
       say(id === null ? `The ${name} was added.` : `The ${name} was changed.`);
       if (then === "list") return go(model.slug);
       setBusy(false);
@@ -214,6 +237,27 @@ export function ModelForm({ model, id, say, onSessionEnded }: Props) {
                 onChange={(value) => set(field.name, value)}
               />
             ))}
+            {mayChange &&
+              secrets.map((secret) => {
+                const fieldId = "secret-" + secret.name;
+                const problem = problems[secret.name];
+                return (
+                  <div key={secret.name} className="field">
+                    <label htmlFor={fieldId}>{label(secret.name)}</label>
+                    <input
+                      id={fieldId}
+                      type="password"
+                      autoComplete="new-password"
+                      value={typed[secret.name] ?? ""}
+                      placeholder={id === null ? "" : "Leave empty to keep the current one"}
+                      aria-invalid={problem ? true : undefined}
+                      onChange={(e) => setTyped((t) => ({ ...t, [secret.name]: e.target.value }))}
+                    />
+                    {problem && <p className="problem">{problem}</p>}
+                    {secret.help && <p className="hint">{secret.help}</p>}
+                  </div>
+                );
+              })}
             <div className="submit-row">
               {id !== null && mayDelete && (
                 <button type="button" className="danger" disabled={busy} onClick={() => setConfirming(true)}>

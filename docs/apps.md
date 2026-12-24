@@ -111,6 +111,18 @@ var Hello = &gorf.BaseApp{
 as they are. `Group` returns a router for the routes under a path, and a
 `ViewSet` registered on it is added to the OpenAPI document.
 
+A single-page app finds its own way from the address, so the server has to
+give the same page for every address under it. `Fallback` does that: it
+answers each `GET` under the router's path that no route takes.
+
+```go
+site := r.Group("/app")
+site.GET("/api/things", listThings)
+site.Fallback(func(c *gin.Context) { c.Data(http.StatusOK, "text/html; charset=utf-8", page) })
+```
+
+The admin's pages are served this way.
+
 ## Errors
 
 Handlers answer errors with `gorf.Fail`:

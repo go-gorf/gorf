@@ -340,6 +340,15 @@ func (a *App) SetPassword(ctx context.Context, email, password string) error {
 	return a.db.WithContext(ctx).Model(user).Update("password_hash", hashed).Error
 }
 
+// setPasswordOf gives the user with that ID a new password, for the admin.
+func (a *App) setPasswordOf(ctx context.Context, id, password string) error {
+	user, err := a.Repo.Get(ctx, id)
+	if err != nil {
+		return err
+	}
+	return a.SetPassword(ctx, user.Email, password)
+}
+
 // EnsureAdmin makes the first user of a new project: if there are no
 // users yet, it adds a superuser with that email and a password it makes
 // up, and returns the password so that it can be shown once. When there

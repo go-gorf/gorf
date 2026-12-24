@@ -22,7 +22,7 @@ export async function signIn(page: Page): Promise<void> {
 
 /** addTodo adds a todo through the form and comes back to the list. */
 export async function addTodo(page: Page, title: string, done = false): Promise<void> {
-  await page.goto("/admin#/todo/new");
+  await page.goto("/admin/todo/new");
   await page.getByLabel("Title").fill(title);
   if (done) {
     await page.locator("label.switch").filter({ has: page.locator("#field-done") }).click();

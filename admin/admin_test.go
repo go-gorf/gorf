@@ -148,6 +148,18 @@ func TestThePagesAreServedFromTheProgram(t *testing.T) {
 			t.Errorf("%s may not be kept by browsers: %q", match[1], file.Header().Get("Cache-Control"))
 		}
 	}
+	// The pages read the rest of the address themselves, so each address
+	// under the site is the same page, and the API's are still the API's.
+	for _, path := range []string{"/back/office/blog-post", "/back/office/blog-post/3", "/back/office/apiary"} {
+		if deep := get(p, path); deep.Code != http.StatusOK || deep.Body.String() != body {
+			t.Errorf("%s: got %d, want the page", path, deep.Code)
+		}
+	}
+	for _, path := range []string{"/back/office/api/nothing", "/back/office/api/blog-post/1/nothing", "/back/officer", "/back"} {
+		if other := get(p, path); other.Code != http.StatusNotFound || strings.Contains(other.Body.String(), "<html") {
+			t.Errorf("%s: got %d, want a 404 that is not the page", path, other.Code)
+		}
+	}
 	if missing := get(p, "/back/office/assets/nothing.js"); missing.Code != http.StatusNotFound {
 		t.Errorf("a file that is not there: got %d", missing.Code)
 	}
@@ -312,6 +324,9 @@ func TestMistakesPanicAtStartup(t *testing.T) {
 		site := admin.New(admin.Options{})
 		admin.Register(site, repo)
 		admin.Register(site, repo, admin.ModelOptions{Name: "Blog Post"})
+	})
+	panics("a name the site's own addresses use", func() {
+		admin.Register(admin.New(admin.Options{}), repo, admin.ModelOptions{Name: "API"})
 	})
 	panics("unknown column", func() {
 		admin.Register(admin.New(admin.Options{}), repo, admin.ModelOptions{ListFields: []string{"colour"}})
