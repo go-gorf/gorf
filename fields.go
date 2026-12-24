@@ -81,6 +81,16 @@ func keepReadOnly(fields []fieldInfo, dst, src any) {
 	}
 }
 
+// clearWritable empties every field of obj that a client may set.
+func clearWritable(fields []fieldInfo, obj any) {
+	v := reflect.ValueOf(obj).Elem()
+	for _, f := range fields {
+		if !f.readOnly {
+			v.FieldByIndex(f.index).SetZero()
+		}
+	}
+}
+
 // findField finds a field by its JSON name.
 func findField(fields []fieldInfo, jsonName string) (fieldInfo, bool) {
 	for _, f := range fields {

@@ -311,9 +311,14 @@ func (rs *resource[T]) update(partial bool) gin.HandlerFunc {
 			Fail(c, err)
 			return
 		}
+		// Both start from the stored object, so that what a client can
+		// neither see nor send (a field tagged json:"-", such as a
+		// password's hash) is kept. A replacement then forgets every
+		// field a client may set.
 		obj := new(T)
-		if partial {
-			*obj = *existing
+		*obj = *existing
+		if !partial {
+			clearWritable(rs.fields, obj)
 		}
 		if err := rs.read(c, obj, existing); err != nil {
 			Fail(c, err)

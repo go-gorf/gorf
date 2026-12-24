@@ -383,3 +383,45 @@ func TestOpenAPI(t *testing.T) {
 		t.Fatalf("/docs: got %d", w.Code)
 	}
 }
+
+// A field tagged json:"-" is one clients neither see nor send, such as a
+// password's hash. Replacing an object must not empty it.
+func TestAReplacementKeepsWhatClientsCannotSee(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	db, err := gorm.Open(sqlite.Open(filepath.Join(t.TempDir(), "test.sqlite")), &gorm.Config{Logger: logger.Discard})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.AutoMigrate(&Todo{}); err != nil {
+		t.Fatal(err)
+	}
+	stored := Todo{Title: "Old", Notes: "old notes", Secret: "kept"}
+	if err := db.Create(&stored).Error; err != nil {
+		t.Fatal(err)
+	}
+	todos := &gorf.ViewSet[Todo]{Repo: gormi.MustRepository[Todo](db)}
+	p, err := gorf.New(gorf.Settings{}, &gorf.BaseApp{Title: "todos", RoutesFunc: func(r *gorf.Router) {
+		todos.Register(r, "/todos")
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, method := range []string{"PUT", "PATCH"} {
+		w := httptest.NewRecorder()
+		p.ServeHTTP(w, httptest.NewRequest(method, "/todos/1", strings.NewReader(`{"title":"New"}`)))
+		if w.Code != http.StatusOK {
+			t.Fatalf("%s: got %d %s", method, w.Code, w.Body)
+		}
+		var after Todo
+		if err := db.First(&after, 1).Error; err != nil {
+			t.Fatal(err)
+		}
+		if after.Secret != "kept" || after.Title != "New" {
+			t.Errorf("after %s: %+v", method, after)
+		}
+		// A replacement still forgets what a client may set and did not send.
+		if method == "PUT" && after.Notes != "" {
+			t.Errorf("PUT kept the notes %q", after.Notes)
+		}
+	}
+}
